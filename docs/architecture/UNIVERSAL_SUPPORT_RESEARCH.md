@@ -24,17 +24,19 @@ The `AssetRegistry` (`src/protocol/asset.rs`) has been expanded to support a vas
 3. **Account Abstraction (ERC-7579)**: Provides gasless, passkey-secured modular smart accounts for a consumer-grade experience.
 4. **Native Interoperability (Circle CCTP)**: Permissionless burn-and-mint for institutional USDC liquidity.
 
-## FDC3 Corporate Treasury Handshake (v1.9.2 Alignment)
+## FDC3 Corporate Treasury Handshake (FDC3 3.0 Alignment)
 Research into FDC3 (Financial Desktop Connectivity and Collaboration Standard) integration reveals a major opportunity for Conclave to serve as the "Universal Settlement Resolver" for institutional desktops.
 
 ### Key Contexts
 - **fdc3.instrument**: Standardized representation of financial assets.
-- **conxian.settlement**: Proprietary extension for hardware-attested cross-chain settlement intents.
+- **fdc3.payment**: Standard FDC3 3.0 payment context, aligned to ISO 20022 `pacs.008`; this is the path used by hardware-attested settlement intents.
+- **conxian.settlement**: Legacy Conxian extension, retained only to reconstruct and verify pre-migration intents with canonical hash version 1.
 
 ### Implementation Path
 1. **Context Mapping**: Bridge FDC3 Instrument identifiers to `AssetIdentifier` in the `AssetRegistry`.
-2. **Intent Orchestration**: Allow `RailProxy` to accept FDC3 payloads and resolve them into signed `SwapIntent` objects.
+2. **Intent Orchestration**: Allow `RailProxy` to accept FDC3 payloads and resolve them into signed `SwapIntent` objects. `fdc3.payment` is validated before signing.
 3. **Hardware Backing**: Ensure every FDC3-triggered settlement carries a `DeviceIntegrityReport`.
+4. **Versioned Commitment**: `SwapIntent::canonical_hash()` uses hash version 2 for `fdc3.payment` and keeps version 1 for every other context. `canonical_hash_v1()` remains available for pre-migration verification; there is no silent re-hash of legacy data.
 
 ## Universal Hardware Attestation (Solana/NEAR)
 For Ed25519-based chains, the attestation model must be hardened beyond the current simulation.

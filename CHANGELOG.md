@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.2.0]
+
+### Added
+- `Fdc3Payment`, `Fdc3Party`, and `Fdc3Context::payment` implement the standard FDC3 3.0 `fdc3.payment` context. `Fdc3Payment::validate` checks the type, positive amount, ISO 4217 currency, payment identifier, debtor/creditor accounts, and field bounds before signing.
+- `SwapIntent::canonical_hash_v1`, `canonical_hash_v2`, `canonical_bytes_v1`, and `canonical_bytes_v2` make the hash version explicit. `canonical_hash()` selects version 2 for `fdc3.payment` and version 1 for every other context.
+- `WasmIntentClient::payment_context` exposes the standard payment context to WASM callers.
+
+### Changed
+- `Fdc3Context` now serializes `fdc3.payment` with the standard top-level `amount`, `currency`, `debtor`, `creditor`, and `networkRouting` fields instead of flattening settlement data into `id`.
+- `RailProxy::prepare_intent` validates FDC3 contexts before signing.
+
+### Breaking
+- `WasmIntentClient::settlement_context` is renamed to `legacy_settlement_context`; new callers must use `payment_context`. `Fdc3Context::settlement` is deprecated in favour of `Fdc3Context::payment`.
+- The `conxian.settlement` context remains only for pre-migration reconstruction and hash-version-1 verification. It is not emitted by any current constructor.
+
 ## [2.1.0]
 
 ### Added

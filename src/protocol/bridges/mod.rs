@@ -1054,6 +1054,12 @@ impl SovereignHandshake for RailProxy {
 
         let _ = rail.validate_request(&request)?;
 
+        if let Some(context) = &fdc3_context {
+            context.validate().map_err(|reason| {
+                ConclaveError::RailError(format!("invalid FDC3 context: {reason}"))
+            })?;
+        }
+
         let mut intent = SwapIntent {
             request: request.clone(),
             signable_hash: Vec::new(),
@@ -2975,6 +2981,40 @@ mod rail_proxy_tests {
             "fdc3.instrument"
         );
         assert_eq!(intent.signable_hash, intent.canonical_hash());
+    }
+
+    #[test]
+    fn test_prepare_intent_rejects_malformed_fdc3_payment() {
+        let proxy = test_proxy();
+        let request = SwapRequest {
+            from_asset: AssetIdentifier {
+                chain: Chain::BITCOIN,
+                symbol: "BTC".to_string(),
+            },
+            to_asset: AssetIdentifier {
+                chain: Chain::ETHEREUM,
+                symbol: "ETH".to_string(),
+            },
+            amount: 100,
+            recipient_address: TEST_MERCHANT_ENDPOINT.to_string(),
+            attribution: None,
+        };
+        let malformed = crate::protocol::intent::Fdc3Context {
+            context_type: crate::protocol::intent::FDC3_PAYMENT_CONTEXT_TYPE.to_string(),
+            name: None,
+            id: HashMap::new(),
+            amount: None,
+            currency: None,
+            debtor: None,
+            creditor: None,
+            network_routing: None,
+        };
+
+        assert!(matches!(
+            proxy.prepare_intent("x402", request, Some(malformed)),
+            Err(ConclaveError::RailError(message))
+                if message.contains("invalid FDC3 context")
+        ));
     }
 }
 
