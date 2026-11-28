@@ -4,7 +4,7 @@
 
 ### Added
 - `Fdc3Payment`, `Fdc3Party`, and `Fdc3Context::payment` implement the standard FDC3 3.0 `fdc3.payment` context. `Fdc3Payment::validate` checks the type, positive amount, ISO 4217 currency, payment identifier, debtor/creditor accounts, and field bounds before signing.
-- `SwapIntent::canonical_hash_v1`, `canonical_hash_v2`, `canonical_bytes_v1`, and `canonical_bytes_v2` make the hash version explicit. `canonical_hash()` selects version 2 for `fdc3.payment` and version 1 for every other context.
+- `SwapIntent::canonical_hash_v1`, `canonical_hash_v2`, `canonical_bytes_v1`, and `canonical_bytes_v2` make the hash version explicit. `canonical_hash()` selects version 2 for `fdc3.payment` and version 1 for every other context. The version 1 methods return `None` for `fdc3.payment`, preventing a downgrade that omits the payment fields.
 - `WasmIntentClient::payment_context` exposes the standard payment context to WASM callers.
 
 ### Changed

@@ -170,16 +170,21 @@ impl SwapIntent {
     /// commits to the structured payment fields. Every other intent keeps the
     /// original version 1 encoding so existing signatures remain verifiable.
     pub fn canonical_bytes(&self) -> Vec<u8> {
-        if self.is_fdc3_payment() {
-            self.canonical_bytes_v2()
-                .expect("payment contexts always have a version 2 encoding")
-        } else {
+        self.canonical_bytes_v2().unwrap_or_else(|| {
             self.canonical_bytes_v1()
-        }
+                .expect("non-payment contexts always have a version 1 encoding")
+        })
     }
 
     /// Returns the original version 1 canonical encoding.
-    pub fn canonical_bytes_v1(&self) -> Vec<u8> {
+    ///
+    /// Returns `None` for an `fdc3.payment` context: version 1 does not commit
+    /// to the payment fields, so it must not be used for a new payment intent.
+    pub fn canonical_bytes_v1(&self) -> Option<Vec<u8>> {
+        if self.is_fdc3_payment() {
+            return None;
+        }
+
         let mut output = Vec::new();
         append_len_prefixed(&mut output, SWAP_INTENT_HASH_DOMAIN);
         output.push(SWAP_INTENT_HASH_VERSION);
@@ -199,7 +204,7 @@ impl SwapIntent {
             }
         }
 
-        output
+        Some(output)
     }
 
     /// Returns the version 2 canonical encoding for an `fdc3.payment` intent.
@@ -237,9 +242,10 @@ impl SwapIntent {
         sha256(&self.canonical_bytes())
     }
 
-    /// Returns the version 1 hash, for verifying pre-migration intents.
-    pub fn canonical_hash_v1(&self) -> Vec<u8> {
-        sha256(&self.canonical_bytes_v1())
+    /// Returns the version 1 hash, for verifying pre-migration intents. Returns
+    /// `None` for an `fdc3.payment` intent, which must use version 2.
+    pub fn canonical_hash_v1(&self) -> Option<Vec<u8>> {
+        self.canonical_bytes_v1().map(|bytes| sha256(&bytes))
     }
 
     /// Returns the version 2 hash for an `fdc3.payment` intent.
@@ -745,16 +751,12 @@ mod tests {
     #[test]
     fn payment_intent_uses_version_two_hash() {
         let intent = payment_intent();
-        let v1 = intent.canonical_hash_v1();
         let v2 = intent.canonical_hash_v2().unwrap();
 
         assert_eq!(intent.canonical_hash(), v2);
-        assert_ne!(v1, v2);
+        assert!(intent.canonical_hash_v1().is_none());
+        assert!(intent.canonical_bytes_v1().is_none());
         let version_offset = 8 + SWAP_INTENT_HASH_DOMAIN.len();
-        assert_eq!(
-            intent.canonical_bytes_v1()[version_offset],
-            SWAP_INTENT_HASH_VERSION
-        );
         assert_eq!(
             intent.canonical_bytes_v2().unwrap()[version_offset],
             SWAP_INTENT_PAYMENT_HASH_VERSION
@@ -777,7 +779,7 @@ mod tests {
         let mut intent = base_intent();
         intent.fdc3_context = Some(Fdc3Context::legacy_settlement(1000, "USDT", "recipient"));
 
-        assert_eq!(intent.canonical_hash(), intent.canonical_hash_v1());
+        assert_eq!(intent.canonical_hash(), intent.canonical_hash_v1().unwrap());
         assert!(intent.canonical_hash_v2().is_none());
     }
 

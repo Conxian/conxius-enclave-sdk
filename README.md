@@ -17,7 +17,7 @@ The SDK provides a high-integrity root of trust for security-sensitive wallet, s
 
 The latest visible GitHub release/tag is `v2.2.0` as of 2026-11-28. `Cargo.toml` declares package version `2.2.0`, aligned with the latest release tag. Review the [support inventory](./docs/architecture/support-inventory.json) for exact, non-interchangeable counts and the [capability matrix](./docs/architecture/CAPABILITY_MATRIX.md) for the evidence boundary of each surface.
 
-The `2.2.0` release adds the standard FDC3 3.0 `fdc3.payment` context and versioned swap-intent hashing. `fdc3.payment` intents use canonical hash version 2; every other intent, including the legacy `conxian.settlement` extension, keeps version 1. See [`CHANGELOG.md`](./CHANGELOG.md) for the breaking wasm rename.
+The `2.2.0` release adds the standard FDC3 3.0 `fdc3.payment` context and versioned swap-intent hashing. `fdc3.payment` intents use canonical hash version 2; every other intent, including the legacy `conxian.settlement` extension, keeps version 1. Version 1 hashing refuses a payment context so a caller cannot downgrade past the payment fields. See [`CHANGELOG.md`](./CHANGELOG.md) for the breaking wasm rename.
 
 The `2.1.0` release adds the [`licensing`](https://docs.rs/conxius-enclave-sdk/latest/conxius_enclave_sdk/licensing/) module — digital license terms and zero-manual-onboarding verification (Ed25519-signed license claims, self-contained API-key minting/verification, seat allocation, and capability gating) — and removes the `crypto-bigint` dependency from the default graph (RUSTSEC-2026-0387).
 
