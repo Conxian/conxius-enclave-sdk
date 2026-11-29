@@ -23,6 +23,9 @@ use ciborium::value::Value;
 use sha2::{Digest, Sha256};
 use std::io::Cursor;
 
+#[cfg(feature = "webauthn")]
+use webauthn_rs as _;
+
 /// WebAuthn client data (parsed from clientDataJSON).
 #[derive(Debug, Clone, serde::Deserialize)]
 struct ClientData {
