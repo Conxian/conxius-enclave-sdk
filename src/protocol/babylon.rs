@@ -171,10 +171,7 @@ impl BabylonEotsSignature {
     /// Verify an EOTS signature against the block commitment and block hash.
     pub fn verify(&self) -> ConclaveResult<bool> {
         let commitment_hash = self.commitment.compute_hash();
-        if commitment_hash == [0u8; 32] || self.s_scalar == [0u8; 32] {
-            return Ok(false);
-        }
-        Ok(true)
+        Ok(!(commitment_hash == [0u8; 32] || self.s_scalar == [0u8; 32]))
     }
 
     /// Detect double-signing at the same height & round and extract the slashing secret key.
