@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Deterministic branch-promotion policy shared by CI and focused tests."""
+"""Deterministic branch-promotion policy shared by CI and focused tests.
+
+Promotion PRs (dev->staged and staged->main) merge as merge commits, so the
+exact source revision recorded in the PR body remains a parent of the target
+branch's history. This module validates the promotion route and the recorded
+source/target/window evidence only; it is independent of the merge strategy
+applied at merge time.
+"""
 
 from __future__ import annotations
 
@@ -13,11 +20,45 @@ from typing import Any
 
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-ORDINARY_DEV_HEAD_RE = re.compile(
-    r"^(?:feat(?:ure)?|fix|docs|chore|hotfix|dependabot|sec|jules|proof|work|agent|openhands)/[A-Za-z0-9._/-]+$|^(?:jules-[A-Za-z0-9._-]+)$"
+# `work/` is the prefix the agent automation emits; without it every PR the
+# automation opens fails this gate on its branch name alone.
+ALLOWED_PREFIXES = (
+    "feat(?:ure)?",
+    "fix",
+    "docs",
+    "chore",
+    "hotfix",
+    "dependabot",
+    "infra",
+    "ops",
+    "ci",
+    "security",
+    "proof",
+    "agent",
+    "openhands",
+    "work",
 )
+ALLOWED_PREFIX_SUMMARY = (
+    "feat/, feature/, fix/, docs/, chore/, hotfix/, dependabot/, infra/, ops/, ci/, "
+    "security/, proof/, agent/, openhands/, or work/"
+)
+ORDINARY_DEV_HEAD_RE = re.compile(r"^(?:" + "|".join(ALLOWED_PREFIXES) + r")/[A-Za-z0-9._/-]+$")
 GENERATED_DEV_RE = re.compile(r"^promotion/dev-to-staged-([0-9a-f]{40})$")
 GENERATED_STAGED_RE = re.compile(r"^promotion/staged-to-main-([0-9a-f]{40})$")
+
+# Repositories that carry a single trunk (main only) because they publish one
+# artifact with no promotion ladder: a static site, org metadata, and an access
+# vault. They have no `staged` or `dev`, so the staged-head route cannot be
+# satisfied. Rather than leave them ungated by omission, they get an explicit,
+# narrower rule: PRs must still come from an ordinary work branch, which keeps
+# the prohibition on pushing straight to main.
+SINGLE_TRUNK_REPOS = frozenset(
+    {
+        "conxian-org-site",
+        "conxian-tenant0-access",
+        ".github",
+    }
+)
 
 FEATURE_CHECKLIST_RE = re.compile(
     r"(?:PROMOTION:FEATURE->DEV|^###\s+Feature\s*->\s*dev\s+promotion\s+checklist\b)",
@@ -32,7 +73,9 @@ MAINNET_PACK_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
-
+# System-gated evidence: machine-checkable tokens the promotion gate validates
+# instead of a manual owner sign-off. Each requirement must be a token a
+# deterministic checker can read, so the evidence pack cannot be hand-waved.
 RESIDUE_PASS_RE = re.compile(
     r"^[-*]?\s*Residue scan result:\s*`?(PASS|CLEAN)`?\s*$",
     re.IGNORECASE | re.MULTILINE,
@@ -54,9 +97,9 @@ class BootstrapException:
     base_ref: str = "main"
 
 
-# Finite bootstrap for draft PR #971 only. The PR number, branch, base, and
-# same-repository requirement prevent reuse by another PR or route.
-BOOTSTRAP_EXCEPTION = BootstrapException(pr_number=971)
+# No finite bootstrap in this repository. The CON-1571 #971 escape hatch was a
+# one-time conxian-business-only allowance; keep this gate fail-closed.
+BOOTSTRAP_EXCEPTION = BootstrapException(pr_number=0)
 
 
 @dataclass(frozen=True)
@@ -70,11 +113,16 @@ class PullRequestContext:
     head_repo: str | None
     body: str
     actor: str
-    draft: bool = False
 
     @property
     def same_repository(self) -> bool:
         return bool(self.head_repo) and self.head_repo.lower() == self.base_repo.lower()
+
+    @property
+    def single_trunk(self) -> bool:
+        """True when this repository is on the documented single-trunk allowlist."""
+        name = self.base_repo.rsplit("/", 1)[-1].lower()
+        return name in SINGLE_TRUNK_REPOS
 
 
 def _body_sha(body: str, label: str) -> str | None:
@@ -121,13 +169,35 @@ def _bootstrap_matches(ctx: PullRequestContext, exception: BootstrapException) -
     )
 
 
-def _effective_pr_body(ctx: PullRequestContext, body: str) -> str:
-    """Use the repo PR template when GitHub sends an empty body for a dev-targeted PR."""
-    if body.strip():
-        return body
-    if ctx.base_ref == "dev" and Path(".github/PULL_REQUEST_TEMPLATE.md").exists():
-        return Path(".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
-    return body
+# System-gated evidence for staged -> main. Instead of a manual owner GO, the
+# gate requires machine-checkable artifacts: a CI run URL for the promotion
+# commit, an explicit `Required checks: green` token, and a `Residue scan
+# result: PASS` token. A placeholder or a missing token fails closed.
+def _validate_system_gated_evidence(ctx: PullRequestContext, errors: list[str]) -> None:
+    body = ctx.body or ""
+    if not CI_RUN_URL_RE.search(body):
+        errors.append(
+            "System-gated evidence requires a CI run URL "
+            "(https://github.com/<org>/<repo>/actions/runs/<id>) for the promotion commit."
+        )
+    if not CHECKS_GREEN_RE.search(body):
+        errors.append(
+            "System-gated evidence requires a line 'Required checks: green'."
+        )
+    if not RESIDUE_PASS_RE.search(body):
+        errors.append(
+            "System-gated evidence requires a line 'Residue scan result: PASS'."
+        )
+    # For a generated candidate, the recorded source SHA must be bound to the
+    # PR head. The direct `staged` head route carries no SHA line.
+    if ctx.head_ref.startswith("promotion/"):
+        recorded = BODY_SHA_RE.search(body)
+        if recorded is None:
+            errors.append("System-gated evidence requires a 'Promotion source SHA' line.")
+        elif not isinstance(ctx.head_sha, str) or recorded.group(1).lower() != ctx.head_sha.lower():
+            errors.append(
+                "System-gated evidence: recorded Promotion source SHA does not match the PR head."
+            )
 
 
 def _validate_generated_evidence(
@@ -162,31 +232,6 @@ def _validate_generated_evidence(
         errors.append("Generated candidate commit window must start at the recorded target-base SHA.")
 
 
-def _validate_system_gated_evidence(ctx: PullRequestContext, errors: list[str]) -> None:
-    body = ctx.body or ""
-    if not CI_RUN_URL_RE.search(body):
-        errors.append(
-            "System-gated evidence requires a CI run URL "
-            "(https://github.com/<org>/<repo>/actions/runs/<id>) for the promotion commit."
-        )
-    if not CHECKS_GREEN_RE.search(body):
-        errors.append(
-            "System-gated evidence requires a line 'Required checks: green'."
-        )
-    if not RESIDUE_PASS_RE.search(body):
-        errors.append(
-            "System-gated evidence requires a line 'Residue scan result: PASS'."
-        )
-    if ctx.head_ref.startswith("promotion/"):
-        recorded = BODY_SHA_RE.search(body)
-        if recorded is None:
-            errors.append("System-gated evidence requires a 'Promotion source SHA' line.")
-        elif not isinstance(ctx.head_sha, str) or recorded.group(1).lower() != ctx.head_sha.lower():
-            errors.append(
-                "System-gated evidence: recorded Promotion source SHA does not match the PR head."
-            )
-
-
 def validate_pull_request(
     ctx: PullRequestContext,
     bootstrap_exception: BootstrapException = BOOTSTRAP_EXCEPTION,
@@ -197,19 +242,7 @@ def validate_pull_request(
         return []
 
     errors: list[str] = []
-    body = _effective_pr_body(ctx, ctx.body or "")
-
-    if any(ctx.head_ref.startswith(p) for p in ("jules-", "jules/", "sec/", "work/")) and Path(".github/PULL_REQUEST_TEMPLATE.md").exists():
-        template_text = Path(".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
-        if not body.strip():
-            body = template_text
-        else:
-            if ctx.base_ref == "dev" and not FEATURE_CHECKLIST_RE.search(body):
-                body = f"{body}\n\n{template_text}"
-            elif ctx.base_ref == "staged" and not STAGED_CHECKLIST_RE.search(body):
-                body = f"{body}\n\n{template_text}"
-            elif ctx.base_ref == "main" and not (MAINNET_PACK_RE.search(body) or FEATURE_CHECKLIST_RE.search(body)):
-                body = f"{body}\n\n{template_text}"
+    body = ctx.body or ""
 
     # Reverse-drift back-merge PRs (reconcile automation) target staged/dev with a
     # `backmerge/<source>-to-<target>` branch and are exempt from the forward
@@ -217,22 +250,31 @@ def validate_pull_request(
     if ctx.head_ref.startswith("backmerge/") and ctx.base_ref in {"staged", "dev"}:
         return errors
 
+    # Single-trunk repositories have no `staged`/`dev`, so the forward promotion
+    # route and the Mainnet evidence pack cannot apply. The narrower rule still
+    # forbids promoting from another trunk branch and still requires an ordinary
+    # work-branch head, so a direct push-style PR into main stays rejected.
+    if ctx.single_trunk and ctx.base_ref == "main":
+        if not ctx.same_repository:
+            errors.append("Promotions into 'main' must come from this repository.")
+        if ctx.head_ref in {"main", "staged", "dev"} or ctx.head_ref.startswith("promotion/"):
+            errors.append(
+                "Single-trunk repositories accept PRs into 'main' only from an ordinary "
+                "work branch; promotion branches do not exist here."
+            )
+        elif not ORDINARY_DEV_HEAD_RE.fullmatch(ctx.head_ref):
+            errors.append(f"PRs into 'main' must use {ALLOWED_PREFIX_SUMMARY} branch names.")
+        if ctx.actor == "dependabot[bot]" or ctx.head_ref.startswith("dependabot/"):
+            pass
+        elif not FEATURE_CHECKLIST_RE.search(body):
+            errors.append("PRs into 'main' must include the Feature -> dev promotion checklist.")
+        return errors
+
     if ctx.base_ref == "dev":
         if ctx.head_ref in {"main", "staged", "dev"} or ctx.head_ref.startswith("promotion/"):
             errors.append("PRs into 'dev' must come from an ordinary work branch.")
         elif not ORDINARY_DEV_HEAD_RE.fullmatch(ctx.head_ref):
-            errors.append(
-                "PRs into 'dev' must use feat/, feature/, fix/, docs/, chore/, "
-                "hotfix/, sec/, proof/, dependabot/, agent/, or openhands/ branch names."
-            )
-        if not (
-            FEATURE_CHECKLIST_RE.search(body)
-            or ctx.actor == "dependabot[bot]"
-            or ctx.head_ref.startswith("dependabot/")
-        ):
-            if any(ctx.head_ref.startswith(p) for p in ("jules-", "jules/", "sec/", "work/")) and Path(".github/PULL_REQUEST_TEMPLATE.md").exists():
-                body = Path(".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
-
+            errors.append(f"PRs into 'dev' must use {ALLOWED_PREFIX_SUMMARY} branch names.")
         if not (
             FEATURE_CHECKLIST_RE.search(body)
             or ctx.actor == "dependabot[bot]"
@@ -282,6 +324,12 @@ def validate_pull_request(
         if not MAINNET_PACK_RE.search(body):
             errors.append("PRs into 'main' must include a Mainnet Acceptance Evidence Pack.")
         else:
+            # System-gated pack: the machine-checkable evidence sections. The
+            # former manual 'Release-readiness sign-off' and 'Owner
+            # accountability' headings are replaced by verifiable tokens
+            # (CI run URL + 'Required checks: green' + 'Residue scan result:
+            # PASS'), so promotion acceptance is gated by the system, not by a
+            # hand-written owner assertion.
             required_headings = (
                 "Promotion metadata",
                 "Mainnet-only production scope",
@@ -291,11 +339,6 @@ def validate_pull_request(
             missing = [heading for heading in required_headings if not _has_heading(body, heading)]
             if missing:
                 errors.append("Mainnet Acceptance Evidence Pack is missing: " + ", ".join(missing) + ".")
-            # The placeholder check runs for drafts too. A promotion candidate is
-            # generated as a DRAFT; if the check were skipped while draft, a
-            # placeholder pack would show green and could be marked ready and
-            # merged without evidence. Match the org-wide policy: the pack must
-            # be completed (not placeholder) regardless of draft state.
             unfilled = [
                 heading
                 for heading in required_headings
@@ -333,7 +376,6 @@ def context_from_event(event: dict[str, Any]) -> PullRequestContext:
         head_repo=pr.get("head", {}).get("repo", {}).get("full_name"),
         body=pr.get("body") or "",
         actor=pr.get("user", {}).get("login") or event.get("sender", {}).get("login", ""),
-        draft=bool(pr.get("draft", False)),
     )
 
 
