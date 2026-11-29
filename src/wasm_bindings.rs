@@ -298,13 +298,35 @@ impl WasmIntentClient {
         serde_wasm_bindgen::to_value(&ctx).map_err(to_js_error)
     }
 
-    pub fn settlement_context(
+    pub fn payment_context(
+        amount: &str,
+        currency: &str,
+        debtor_account: &str,
+        creditor_account: &str,
+        uetr: &str,
+    ) -> Result<JsValue, JsValue> {
+        let amt = amount.parse::<f64>().map_err(|_| invalid_input())?;
+        let payment = crate::protocol::intent::Fdc3Payment::new(
+            amt,
+            currency,
+            debtor_account,
+            creditor_account,
+            uetr,
+        );
+        payment.validate().map_err(|_| invalid_input())?;
+        let ctx = crate::protocol::intent::Fdc3Context::payment(payment);
+        serde_wasm_bindgen::to_value(&ctx).map_err(to_js_error)
+    }
+
+    /// Deprecated: returns the legacy `conxian.settlement` context for
+    /// pre-migration data. New callers must use `payment_context`.
+    pub fn legacy_settlement_context(
         amount: &str,
         asset: &str,
         recipient: &str,
     ) -> Result<JsValue, JsValue> {
         let amt = amount.parse::<u128>().map_err(|_| invalid_input())?;
-        let ctx = crate::protocol::intent::Fdc3Context::settlement(amt, asset, recipient);
+        let ctx = crate::protocol::intent::Fdc3Context::legacy_settlement(amt, asset, recipient);
         serde_wasm_bindgen::to_value(&ctx).map_err(to_js_error)
     }
 }
