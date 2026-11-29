@@ -38,6 +38,7 @@ pub mod job_card;
 pub mod licensing;
 pub mod lightning;
 pub mod lightning_channel;
+pub mod mandate;
 pub mod mmr;
 pub mod musig2;
 pub mod nexus;

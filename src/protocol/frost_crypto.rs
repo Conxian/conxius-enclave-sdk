@@ -71,22 +71,67 @@ pub fn create_nonces_and_commitments(key_pkg_bytes: &[u8]) -> ConclaveResult<(Ve
     ))
 }
 
-pub fn create_signing_package(
+/// Build a FROST `SigningPackage` binding each participant commitment to its
+/// **real** identifier.
+///
+/// [`create_signing_package`] assigns identifiers by list position (`1..=t`),
+/// which only holds when the signing subset is exactly `{1, 2, …, t}`. A
+/// production 2-of-3 ceremony may sign with any subset (e.g. shares `{1, 3}`),
+/// so the commitment → identifier pairing must come from the actual signer
+/// ids, never from list order. `ids` and `commitment_list` must be the same
+/// length and in the same order.
+pub fn create_signing_package_with_ids(
     message: &[u8],
+    ids: &[u16],
     commitment_list: &[Vec<u8>],
 ) -> ConclaveResult<Vec<u8>> {
+    if ids.len() != commitment_list.len() {
+        return Err(ConclaveError::CryptoError(format!(
+            "sigpkg: {} ids for {} commitments",
+            ids.len(),
+            commitment_list.len()
+        )));
+    }
     let mut sig_commitments = BTreeMap::new();
-    for (i, c_bytes) in commitment_list.iter().enumerate() {
-        let id = Identifier::try_from((i + 1) as u16)
+    for (id_val, c_bytes) in ids.iter().zip(commitment_list.iter()) {
+        let id = Identifier::try_from(*id_val)
             .map_err(|e| ConclaveError::CryptoError(format!("sigpkg id: {e:?}")))?;
         let sc = frost::round1::SigningCommitments::deserialize(c_bytes)
             .map_err(|e| ConclaveError::CryptoError(format!("sigpkg commit: {e:?}")))?;
-        sig_commitments.insert(id, sc);
+        if sig_commitments.insert(id, sc).is_some() {
+            return Err(ConclaveError::CryptoError(format!(
+                "sigpkg: duplicate participant id {id_val}"
+            )));
+        }
     }
     let sigpkg = frost::SigningPackage::new(sig_commitments, message);
     sigpkg
         .serialize()
         .map_err(|e| ConclaveError::CryptoError(format!("sigpkg ser: {e:?}")))
+}
+
+pub fn create_signing_package(
+    message: &[u8],
+    commitment_list: &[Vec<u8>],
+) -> ConclaveResult<Vec<u8>> {
+    // Positional identifiers — only correct for the contiguous `{1..=t}`
+    // subset. Use [`create_signing_package_with_ids`] for any other subset.
+    let ids: Vec<u16> = (1..=commitment_list.len() as u16).collect();
+    create_signing_package_with_ids(message, &ids, commitment_list)
+}
+
+/// The FROST identifier carried inside a serialized `KeyPackage`. A coordinator
+/// that holds only public material needs this to map a returning signature
+/// share back to the participant that produced it.
+pub fn key_package_identifier(key_pkg_bytes: &[u8]) -> ConclaveResult<u16> {
+    let kp = frost::keys::KeyPackage::deserialize(key_pkg_bytes)
+        .map_err(|e| ConclaveError::CryptoError(format!("keypkg: {e:?}")))?;
+    let id = kp.identifier();
+    // FROST identifiers are scalars; our ceremony ids are small `u16` values.
+    let ser = id.serialize();
+    let mut bytes = [0u8; 2];
+    bytes.copy_from_slice(&ser[ser.len() - 2..]);
+    Ok(u16::from_be_bytes(bytes))
 }
 
 pub fn create_signature_share(
@@ -487,10 +532,12 @@ mod tests {
     }
 
     #[test]
-    fn custom_dkg_identifiers_construct_but_positional_signing_breaks() {
-        // Finding F7: `create_signing_package` assigns participant identifiers
-        // positionally (i + 1), so a ceremony that runs DKG with custom
-        // identifiers constructs cleanly but fails at first signing.
+    fn custom_dkg_identifiers_sign_with_their_real_ids() {
+        // Finding F7 (#747): `create_signing_package` is positional (`i + 1`),
+        // so it cannot sign a custom-identifier ceremony. Signing must key the
+        // package by the ceremony's real identifiers; with those ids the same
+        // custom-id ceremony signs successfully, while the positional helper
+        // (still exported for the contiguous `1..=t` case) fails as documented.
         let n: u16 = 3;
         let t: u16 = 2;
         let ids: Vec<Vec<u8>> = [10u16, 11, 12]
@@ -519,6 +566,7 @@ mod tests {
             all_r2.insert(my_id.clone(), r2map);
         }
         let mut key_packages = Vec::new();
+        let mut public_package: Option<Vec<u8>> = None;
         for my_id in &ids {
             let mut peer_r1 = BTreeMap::new();
             for (id, pkg) in &r1p {
@@ -537,16 +585,38 @@ mod tests {
             }
             let (kp, pp) = dkg_part3(r2s.get(my_id).unwrap(), &peer_r1, &my_r2).unwrap();
             assert!(!kp.is_empty() && !pp.is_empty());
+            public_package.get_or_insert(pp);
             key_packages.push(kp);
         }
 
-        // DKG succeeded end-to-end; signing is where the positional assumption bites.
+        // DKG succeeded end-to-end. Positional packaging is wrong for custom ids.
         let (n1, c1) = create_nonces_and_commitments(&key_packages[0]).unwrap();
-        let (_n2, c2) = create_nonces_and_commitments(&key_packages[1]).unwrap();
-        let sigpkg = create_signing_package(b"custom-id msg", &[c1, c2]).unwrap();
+        let (n2, c2) = create_nonces_and_commitments(&key_packages[1]).unwrap();
+        let positional =
+            create_signing_package(b"custom-id msg", &[c1.clone(), c2.clone()]).unwrap();
         assert!(
-            create_signature_share(&key_packages[0], &n1, &sigpkg, b"custom-id msg").is_err(),
+            create_signature_share(&key_packages[0], &n1, &positional, b"custom-id msg").is_err(),
             "F7: a key package with identifier 10 should not sign a positional-identifier package"
         );
+
+        // Keyed by the ceremony's real identifiers, signing succeeds end-to-end.
+        let real_ids: Vec<u16> = key_packages
+            .iter()
+            .take(2)
+            .map(|kp| key_package_identifier(kp).unwrap())
+            .collect();
+        assert_eq!(real_ids, vec![10, 11]);
+        let sigpkg =
+            create_signing_package_with_ids(b"custom-id msg", &real_ids, &[c1, c2]).unwrap();
+        let ss1 = create_signature_share(&key_packages[0], &n1, &sigpkg, b"custom-id msg").unwrap();
+        let ss2 = create_signature_share(&key_packages[1], &n2, &sigpkg, b"custom-id msg").unwrap();
+        let pubkey_pkg = public_package.expect("DKG produced a public package");
+        let signature = aggregate(
+            &sigpkg,
+            &[(real_ids[0], ss1), (real_ids[1], ss2)],
+            &pubkey_pkg,
+        )
+        .expect("custom-id ceremony must aggregate with its real identifiers");
+        assert_eq!(signature.len(), 128, "Schnorr signature is 64 bytes hex");
     }
 }

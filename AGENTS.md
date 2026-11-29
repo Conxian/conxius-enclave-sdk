@@ -14,7 +14,7 @@
 - **Code-scanning false positives**: CodeQL `hard-coded cryptographic value` and `cleartext logging` findings are expected false positives in this crypto SDK (test vectors, synthetic replay-nonce fixtures, `#[derive(Debug)]` on public cert chains). Dismiss as `false positive`; do **not** rewrite test vectors to satisfy a scanner. Recurrence is suppressed by `.github/codeql/codeql-config.yml` (`paths-ignore: tests/**`).
 
 ## Coding Standards
-- Rust 2021 edition, MSRV 1.98.1. `cargo clippy --all-targets --all-features -- -D warnings` before every push.
+- Rust 2021 edition, MSRV 1.100.0. `cargo clippy --all-targets --all-features -- -D warnings` before every push.
 - No `unsafe` without documented justification. No hardcoded secrets (use `secrets.template`).
 - All new protocol modules implement `EnclaveManager::initialize()` (and `UniversalChainSigner::initialize()` for signing surfaces) for runtime state setup.
 - Value-bearing crypto is feature-gated and fails closed without the feature: `groth16` (BLS12-381 pairings), `frost-crypto` (ZF FROST v3), `cryptoki` (PKCS#11), `webauthn` (FIDO2), `fedimint-crypto` (BLS12-381 e-cash blinding + DLEQ).
@@ -40,7 +40,8 @@
 
 ## Testing
 ```bash
-cargo test --locked                    # 617 unit tests + 44 integration tests (661 total)
+cargo test --locked                    # default features: 671 unit tests
+cargo test --features frost-crypto     # 697 unit + 44 integration = 741 (1 ignored)
 ```
 
 ## CI & Build Conventions
@@ -54,7 +55,7 @@ cargo test --locked                    # 617 unit tests + 44 integration tests (
 ### Conxian org (13 repos: 11 public + 2 private)
 - **SDK layer**: `conxius-enclave-sdk` (this repo — TEE/hardware signing), `lib-conxian-core` (shared primitives).
 - **Infra/services**: `conxian-nexus` (Postgres/Redis "delivery runtime", Rust `sqlx`+`redis`), `conxian-gateway` (Redis middleware, ISO20022), `conxian-business` (control plane).
-- **Product**: `conxius-wallet` (Android wallet), `Conxian` (Stacks/Clarity), `conxian_ui`, `conxian_market`, `conxius-platform` (dev/ops), `conxius-orbit` (archived).
+- **Product**: `conxius-wallet` (Android wallet), `conxian_market`, `conxius-platform` (dev/ops). Retired/archived: `Conxian` (Stacks/Clarity), `conxian_ui`, `conxius-orbit`.
 - **Web/sites**: `conxian-labs-site`, `conxian.github.io` (archived).
 - **Org governance**: `.github` (public defaults/guidance), `.github-private` (central "Map and Guide", private).
 

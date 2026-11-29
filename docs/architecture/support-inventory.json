@@ -22,7 +22,7 @@
       "meaning": "Unique built-in chain-and-symbol records; inactive records are inventory-only and fail closed"
     },
     "protocolModules": {
-      "count": 44,
+      "count": 45,
       "source": "src/protocol/mod.rs",
       "meaning": "Non-test protocol modules, including infrastructure and integration modules"
     },

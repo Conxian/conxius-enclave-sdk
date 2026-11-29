@@ -12,6 +12,11 @@ pub mod proofs;
 pub mod replay_guard;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod replay_store_file;
+/// Separated-share threshold signing (Issue #726 F4, #745).
+#[cfg(feature = "frost-crypto")]
+pub mod separated;
+#[cfg(all(test, feature = "frost-crypto"))]
+mod separated_tests;
 #[cfg(feature = "frost-crypto")]
 pub mod threshold;
 pub mod trust;
@@ -253,6 +258,20 @@ impl OperationContext {
         append_len_prefixed(output, self.domain.as_bytes())?;
         output.push(self.purpose.canonical_tag());
         append_len_prefixed(output, &self.context)
+    }
+
+    /// Domain-separated digest over the domain, purpose, and context payload.
+    ///
+    /// Used to bind value-bearing signing evidence to the exact operation
+    /// context (finding F6, #746): two requests that differ only in their domain
+    /// or context payload must not share binding evidence.
+    pub fn canonical_digest(&self) -> ConclaveResult<[u8; 32]> {
+        let mut canonical = Vec::new();
+        append_len_prefixed(&mut canonical, b"CONXIAN-OPERATION-CONTEXT/v1")?;
+        self.append_canonical(&mut canonical)?;
+        let mut hasher = Sha256::new();
+        hasher.update(&canonical);
+        Ok(hasher.finalize().into())
     }
 }
 
@@ -944,6 +963,7 @@ impl ValueBearingSignResponse {
             request.key_binding.public_key(),
             &public_key,
             request.message_digest(),
+            &request.operation_context.canonical_digest()?,
             request.operation_context.purpose().canonical_token(),
             AttestationPurpose::Sign,
             request.algorithm.attestation_algorithm(),
@@ -1403,6 +1423,7 @@ mod enclave_tests {
                 report_type: attestation::AttestationReportType::DeviceIntegrity,
                 threshold_min_signers: None,
                 threshold_shares: None,
+                threshold_participants: None,
                 level: AttestationLevel::TEE,
                 challenge_nonce: request.message_digest().to_vec(),
                 signature: Vec::new(),
@@ -1414,6 +1435,10 @@ mod enclave_tests {
                         request.key_binding().public_key(),
                         &operation_public_key,
                         request.message_digest(),
+                        &request
+                            .operation_context()
+                            .canonical_digest()
+                            .expect("operation context digest"),
                         request.operation_context().purpose().canonical_token(),
                         AttestationPurpose::Sign,
                         request.algorithm().attestation_algorithm(),
@@ -1819,6 +1844,7 @@ mod enclave_tests {
             report_type: attestation::AttestationReportType::DeviceIntegrity,
             threshold_min_signers: None,
             threshold_shares: None,
+            threshold_participants: None,
             level: AttestationLevel::Software,
             challenge_nonce: request.message_digest().to_vec(),
             signature: vec![1u8; 64],
