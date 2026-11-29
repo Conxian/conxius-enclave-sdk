@@ -2543,6 +2543,7 @@ mod tests {
                 report_type: AttestationReportType::DeviceIntegrity,
                 threshold_min_signers: None,
                 threshold_shares: None,
+                threshold_participants: None,
                 level: AttestationLevel::TEE,
                 challenge_nonce: request.message_digest().to_vec(),
                 signature: Vec::new(),
@@ -2554,6 +2555,10 @@ mod tests {
                         request.key_binding().public_key(),
                         &operation_public_key,
                         request.message_digest(),
+                        &request
+                            .operation_context()
+                            .canonical_digest()
+                            .expect("operation context digest"),
                         request.operation_context().purpose().canonical_token(),
                         AttestationPurpose::Sign,
                         crate::enclave::attestation::AttestationAlgorithm::Ed25519,

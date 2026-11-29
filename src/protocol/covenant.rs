@@ -163,11 +163,7 @@ impl CovenantManager {
         let result_hash = hasher.finalize();
 
         // 2. Verify against the recursive invariant (template hash)
-        if result_hash.as_slice() != expected_template_hash {
-            return Ok(false);
-        }
-
-        Ok(true)
+        Ok(result_hash.as_slice() == expected_template_hash)
     }
 }
 

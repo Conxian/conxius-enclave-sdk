@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.2.0]
+
+### Added
+- `Fdc3Payment`, `Fdc3Party`, and `Fdc3Context::payment` implement the standard FDC3 3.0 `fdc3.payment` context. `Fdc3Payment::validate` checks the type, positive amount, ISO 4217 currency, payment identifier, debtor/creditor accounts, and field bounds before signing.
+- `SwapIntent::canonical_hash_v1`, `canonical_hash_v2`, `canonical_bytes_v1`, and `canonical_bytes_v2` make the hash version explicit. `canonical_hash()` selects version 2 for `fdc3.payment` and version 1 for every other context. The version 1 methods return `None` for `fdc3.payment`, preventing a downgrade that omits the payment fields.
+- `WasmIntentClient::payment_context` exposes the standard payment context to WASM callers.
+
+### Changed
+- `Fdc3Context` now serializes `fdc3.payment` with the standard top-level `amount`, `currency`, `debtor`, `creditor`, and `networkRouting` fields instead of flattening settlement data into `id`.
+- `RailProxy::prepare_intent` validates FDC3 contexts before signing.
+
+### Breaking
+- `WasmIntentClient::settlement_context` is renamed to `legacy_settlement_context`; new callers must use `payment_context`. `Fdc3Context::settlement` is deprecated in favour of `Fdc3Context::payment`.
+- The `conxian.settlement` context remains only for pre-migration reconstruction and hash-version-1 verification. It is not emitted by any current constructor.
+## [Unreleased]
+
+### Added
+- **Separated-share threshold signing** (`src/enclave/separated.rs`, Issue #726 finding F4 / #745): `ThresholdOperator` owns exactly one key package (its own secret share, zeroized on drop, single-use nonces) and `ThresholdCoordinator` holds only public material. Any `t`-of-`n` subset signs, so one offline operator no longer halts release signing, and no process ever holds enough shares to reconstruct the full key.
+- **`conxian-threshold` operator CLI** (`src/bin/conxian-threshold.rs`, requires `frost-crypto`): runs each DKG/signing step as a separate process (`dkg`, `dkg-round1/2/3`, `commit`, `sigpkg`, `sign`, `aggregate`) so the separated-share custody model holds even on one machine.
+
+### Fixed
+- **FROST subset identifier bug** (`create_signing_package`): identifiers were assigned by list position (`1..=t`), which only works for the contiguous `{1,2,…,t}` subset and mis-binds any other subset (e.g. `{1,3}`). Added `create_signing_package_with_ids`, which binds each commitment to its real identifier; `create_signing_package` is now a positional wrapper. Added `key_package_identifier` to recover a participant id from a key package.
+- **`ThresholdEnclaveManager` custody** (F4): `new` (which held every operator `key_package` in one process) is deprecated; `from_public_key_package` builds a custody-free coordinator whose in-process `sign` fails closed. Added `signing_package` / `aggregate` / `holds_secret_shares` for the separated round-trip.
+
+### Documentation
+- `docs/operations/THRESHOLD_DKG_CEREMONY.md`: replaced the coordinator-holds-all-shares provider assembly with the separated-share flow; `examples/dkg_ceremony.rs` now signs through the separated API.
+
 ## [2.1.0]
 
 ### Added
