@@ -8,7 +8,7 @@
 
 use crate::enclave::attestation::{
     parse_extension_data, AttestationLevel, AttestationPurpose, DeviceIntegrityReport,
-    SignerKeyBindingEvidence, ATTESTATION_ENVELOPE_VERSION,
+    SignerKeyBindingEvidence, ThresholdParticipantEvidence, ATTESTATION_ENVELOPE_VERSION,
 };
 use crate::enclave::{
     EnclaveManager, SignRequest, SignResponse, SignerCapability, ValueBearingSignRequest,
@@ -28,6 +28,18 @@ pub type ShareReportProvider = Arc<
 
 /// A threshold [`EnclaveManager`] that aggregates FROST/MuSig2 signature shares
 /// across N independent hardware participants into a single Schnorr signature.
+///
+/// # Custody (Issue #726 F4, #745)
+///
+/// Prefer [`ThresholdEnclaveManager::from_public_key_package`]: a coordinator
+/// that holds **only** the published `PublicKeyPackage` and drives the signing
+/// rounds through the separated-share [`separated`](crate::enclave::separated)
+/// API, so no process ever holds a secret share.
+///
+/// [`ThresholdEnclaveManager::new`] is retained for tests and single-process
+/// rehearsal only; it holds every operator `KeyPackage` (i.e. every secret
+/// signing share) and is deprecated because a process holding any `t` of them
+/// can reconstruct the full key.
 pub struct ThresholdEnclaveManager {
     signer: Box<dyn ThresholdSigner + Send + Sync>,
     key_packages: Vec<Vec<u8>>,
@@ -39,10 +51,39 @@ pub struct ThresholdEnclaveManager {
 }
 
 impl ThresholdEnclaveManager {
+    /// Construct a **custody-free** coordinator from only the published
+    /// `PublicKeyPackage`. It holds no secret share and cannot sign on its own;
+    /// drive the rounds through [`Self::signing_package`] / [`Self::aggregate`]
+    /// with each operator signing locally.
+    pub fn from_public_key_package(
+        signer: Box<dyn ThresholdSigner + Send + Sync>,
+        verifying_key_package: Vec<u8>,
+        min_signers: u16,
+        max_signers: u16,
+    ) -> ConclaveResult<Self> {
+        if min_signers == 0 || min_signers > max_signers || max_signers == 0 {
+            return Err(ConclaveError::InvalidPayload);
+        }
+        let aggregated_public_key =
+            crate::protocol::frost_crypto::public_key_x_only(&verifying_key_package)?;
+        Ok(Self {
+            signer,
+            key_packages: Vec::new(),
+            verifying_key_package,
+            aggregated_public_key_hex: hex::encode(aggregated_public_key),
+            min_signers,
+            max_signers,
+            share_report_provider: None,
+        })
+    }
+
     /// Construct a threshold manager from an existing key-package set (already
     /// distributed by the DKG ceremony). `verifying_key_package` is the
     /// serialized FROST `PublicKeyPackage`; the aggregated x-only public key is
     /// derived from it.
+    #[deprecated(note = "holds every secret share (Issue #726 F4); use \
+                ThresholdEnclaveManager::from_public_key_package with the \
+                separated-share API, or the enclave::separated coordinator")]
     pub fn new(
         signer: Box<dyn ThresholdSigner + Send + Sync>,
         key_packages: Vec<Vec<u8>>,
@@ -78,6 +119,72 @@ impl ThresholdEnclaveManager {
         &self.aggregated_public_key_hex
     }
 
+    /// Whether this manager holds secret shares. A custody-free coordinator
+    /// returns `false` and must sign through the separated round-trip.
+    pub fn holds_secret_shares(&self) -> bool {
+        !self.key_packages.is_empty()
+    }
+
+    /// Assemble a signing package from participating operators' public
+    /// commitments (round 1 of the separated flow). Requires at least
+    /// `min_signers` distinct participants.
+    pub fn signing_package(
+        &self,
+        message: &[u8],
+        commitments: &[(u16, Vec<u8>)],
+    ) -> ConclaveResult<Vec<u8>> {
+        if (commitments.len() as u16) < self.min_signers {
+            return Err(ConclaveError::CryptoError(format!(
+                "signing package needs at least {} participants, got {}",
+                self.min_signers,
+                commitments.len()
+            )));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for (id, _) in commitments {
+            if !seen.insert(*id) {
+                return Err(ConclaveError::CryptoError(format!(
+                    "duplicate participant id {id} in signing set"
+                )));
+            }
+        }
+        let ids: Vec<u16> = commitments.iter().map(|(id, _)| *id).collect();
+        let commitment_bytes: Vec<Vec<u8>> = commitments.iter().map(|(_, c)| c.clone()).collect();
+        crate::protocol::frost_crypto::create_signing_package_with_ids(
+            message,
+            &ids,
+            &commitment_bytes,
+        )
+    }
+
+    /// Aggregate participating operators' public signature shares (round 2 of
+    /// the separated flow) into one Schnorr signature (hex).
+    pub fn aggregate(
+        &self,
+        signing_package: &[u8],
+        shares: &[(u16, Vec<u8>)],
+    ) -> ConclaveResult<String> {
+        if (shares.len() as u16) < self.min_signers {
+            return Err(ConclaveError::CryptoError(format!(
+                "aggregation needs at least {} signature shares, got {}",
+                self.min_signers,
+                shares.len()
+            )));
+        }
+        self.signer
+            .aggregate(signing_package, shares, &self.verifying_key_package)
+    }
+
+    /// The ceremony participant identifiers carried by the configured key
+    /// packages, in key-package order. Used so participant evidence names the
+    /// real ceremony ids rather than positions (finding F7, #747).
+    fn key_package_identifiers(&self) -> ConclaveResult<Vec<u16>> {
+        self.key_packages
+            .iter()
+            .map(|key_package| crate::protocol::frost_crypto::key_package_identifier(key_package))
+            .collect()
+    }
+
     /// Attach the per-share attestation source used by value-bearing signing.
     pub fn with_share_report_provider(mut self, provider: ShareReportProvider) -> Self {
         self.share_report_provider = Some(provider);
@@ -86,15 +193,38 @@ impl ThresholdEnclaveManager {
 
     /// Run the full FROST signing round across all configured participants and
     /// return the aggregated Schnorr signature (hex).
+    ///
+    // This path requires the manager to hold every key package. A custody-free
+    // coordinator (constructed via [`Self::from_public_key_package`]) has none
+    // and must fail closed here, directing callers to the separated round-trip.
     fn threshold_sign(&self, message: &[u8]) -> ConclaveResult<String> {
+        if self.key_packages.is_empty() {
+            return Err(ConclaveError::Unsupported(
+                "custody-free threshold coordinator cannot sign in-process; use \
+                 signing_package()/aggregate() with operators signing locally \
+                 (Issue #726 F4)"
+                    .to_string(),
+            ));
+        }
         let mut nonces = Vec::with_capacity(self.key_packages.len());
         let mut commitments = Vec::with_capacity(self.key_packages.len());
+        // Derive participant identifiers from each key package itself (finding
+        // F7, #747) rather than assuming a contiguous `1..=n` ceremony. A custom
+        // DKG identifier set then signs correctly instead of failing at round 2.
+        let mut ids = Vec::with_capacity(self.key_packages.len());
         for key_package in &self.key_packages {
+            ids.push(crate::protocol::frost_crypto::key_package_identifier(
+                key_package,
+            )?);
             let (nonce, commitment) = self.signer.create_nonces(key_package)?;
             nonces.push(nonce);
             commitments.push(commitment);
         }
-        let signing_package = self.signer.create_signing_package(message, &commitments)?;
+        let signing_package = crate::protocol::frost_crypto::create_signing_package_with_ids(
+            message,
+            &ids,
+            &commitments,
+        )?;
         let mut shares = Vec::with_capacity(self.key_packages.len());
         for (i, key_package) in self.key_packages.iter().enumerate() {
             let share = self.signer.create_signature_share(
@@ -103,7 +233,7 @@ impl ThresholdEnclaveManager {
                 &signing_package,
                 message,
             )?;
-            shares.push(((i + 1) as u16, share));
+            shares.push((ids[i], share));
         }
         self.signer
             .aggregate(&signing_package, &shares, &self.verifying_key_package)
@@ -127,6 +257,7 @@ impl ThresholdEnclaveManager {
             request.key_binding().public_key(),
             &public_key,
             request.message_digest(),
+            &request.operation_context().canonical_digest()?,
             request.operation_context().purpose().canonical_token(),
             AttestationPurpose::Sign,
             request.algorithm().attestation_algorithm(),
@@ -140,11 +271,18 @@ impl ThresholdEnclaveManager {
         let extensions =
             parse_extension_data(&extension_data).ok_or(ConclaveError::InvalidPayload)?;
 
+        // Build participant/device distinctness evidence (finding F3, #744) and
+        // refuse to compose a report that one device could have produced alone.
+        let participant_ids = self.key_package_identifiers()?;
+        let threshold_participants =
+            Self::compose_participants(&share_reports, &participant_ids, self.min_signers)?;
+
         let report = DeviceIntegrityReport {
             report_version: ATTESTATION_ENVELOPE_VERSION,
             report_type: crate::enclave::attestation::AttestationReportType::DeviceIntegrity,
             threshold_min_signers: Some(self.min_signers),
             threshold_shares: Some(share_reports),
+            threshold_participants: Some(threshold_participants),
             level: AttestationLevel::Threshold,
             challenge_nonce: request.message_digest().to_vec(),
             signature: Vec::new(),
@@ -163,6 +301,53 @@ impl ThresholdEnclaveManager {
                 serde_json::to_string(&report).map_err(|_| ConclaveError::InvalidPayload)?,
             ),
         })
+    }
+
+    /// Derive the participant list from the per-share reports and enforce that
+    /// each share is backed by a distinct device leaf key. Participant ids are
+    /// the ceremony identifiers (`1..=n`, matching the key-package order used by
+    /// [`Self::threshold_sign`]); each participant's `device_public_key` is the
+    /// leaf key that signed its share report, which the verifier re-checks
+    /// against the signed report. A cloned share (same leaf) is rejected here.
+    fn compose_participants(
+        share_reports: &[DeviceIntegrityReport],
+        participant_ids: &[u16],
+        min_signers: u16,
+    ) -> ConclaveResult<Vec<ThresholdParticipantEvidence>> {
+        if share_reports.len() != participant_ids.len() {
+            return Err(ConclaveError::InvalidPayload);
+        }
+        let mut participants = Vec::with_capacity(share_reports.len());
+        let mut seen_device_keys = std::collections::BTreeSet::new();
+        let mut seen_ids = std::collections::BTreeSet::new();
+        for (share, participant_id) in share_reports.iter().zip(participant_ids.iter().copied()) {
+            let leaf = share
+                .certificate_chain
+                .first()
+                .and_then(|entry| hex::decode(entry).ok())
+                .filter(|key| !key.is_empty())
+                .ok_or(ConclaveError::InvalidPayload)?;
+            if !seen_device_keys.insert(leaf.clone()) {
+                return Err(ConclaveError::Unsupported(
+                    "threshold composition shares a device key across participants \
+                     (finding F3, #744)"
+                        .to_string(),
+                ));
+            }
+            if !seen_ids.insert(participant_id) {
+                return Err(ConclaveError::Unsupported(
+                    "threshold composition has duplicate participant ids (finding F7, #747)"
+                        .to_string(),
+                ));
+            }
+            participants.push(ThresholdParticipantEvidence::new(participant_id, &leaf)?);
+        }
+        if (participants.len() as u16) < min_signers {
+            return Err(ConclaveError::Unsupported(
+                "threshold composition has fewer distinct devices than the threshold".to_string(),
+            ));
+        }
+        Ok(participants)
     }
 }
 
@@ -214,6 +399,7 @@ mod tests {
     use crate::signing::threshold::FrostThresholdSigner;
     use std::collections::BTreeMap;
 
+    #[allow(deprecated)]
     fn build_manager() -> ThresholdEnclaveManager {
         let (key_packages, verifying_key_package) =
             crate::protocol::frost_crypto::trusted_dealer_keygen(2, 3)
@@ -265,8 +451,11 @@ mod tests {
         _assert(build_manager());
     }
 
-    fn strongbox_share_report(nonce: &[u8; 32]) -> DeviceIntegrityReport {
-        let signing_key = crate::enclave::attestation::test_signing_key();
+    fn strongbox_share_report_for_device(
+        device_slot: u8,
+        nonce: &[u8; 32],
+    ) -> DeviceIntegrityReport {
+        let signing_key = crate::enclave::attestation::test_device_signing_key(device_slot);
         let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
         let extension_data =
             "PURPOSE_SIGN|ALGORITHM_SCHNORR_SECP256K1|HARDWARE_BACKED|SECURE_BOOT_ENABLED"
@@ -277,6 +466,7 @@ mod tests {
             report_type: crate::enclave::attestation::AttestationReportType::DeviceIntegrity,
             threshold_min_signers: None,
             threshold_shares: None,
+            threshold_participants: None,
             level: AttestationLevel::StrongBox,
             challenge_nonce: nonce.to_vec(),
             signature: Vec::new(),
@@ -323,8 +513,8 @@ mod tests {
 
         let manager =
             manager.with_share_report_provider(Arc::new(|req: &ValueBearingSignRequest| {
-                let reports = (0..3)
-                    .map(|_| strongbox_share_report(req.message_digest()))
+                let reports = (1..=3u8)
+                    .map(|slot| strongbox_share_report_for_device(slot, req.message_digest()))
                     .collect();
                 Ok(reports)
             }));
@@ -346,19 +536,14 @@ mod tests {
     }
 
     #[test]
-    fn threshold_composition_accepts_cloned_reports_from_one_device() {
-        // Issue #726 finding F3: the composed threshold report carries no
-        // participant list and no distinctness binding. `M-of-N` is
-        // self-declared in JSON (`threshold_min_signers` / `threshold_shares`)
-        // and `verify_threshold_composition` counts share reports that pass the
-        // single-mechanism policy - it never checks that they came from
-        // distinct devices or participants. Three byte-identical reports signed
-        // by one device key satisfy 2-of-3, and the composite report itself
-        // carries an empty signature and certificate chain
-        // (`compose_value_bearing_response`).
+    fn threshold_composition_rejects_cloned_reports_from_one_device() {
+        // Issue #726 finding F3 fix (#744): the composite report now carries a
+        // participant list and binds each share to a distinct device key, so
+        // three byte-identical reports signed by one device key can no longer
+        // satisfy 2-of-3. Composition fails closed instead of producing a
+        // report that verifies.
         use crate::enclave::{
             OperationContext, SignerKeyBinding, TrustRequirement, ValueBearingPurpose,
-            ValueBearingSignResponse,
         };
 
         let manager = build_manager();
@@ -383,49 +568,19 @@ mod tests {
         )
         .unwrap();
 
-        // Every "operator" report comes from the same simulated device key and
-        // attests the same operation public key.
+        // Every "operator" report comes from the same simulated device key.
         let manager =
             manager.with_share_report_provider(Arc::new(|req: &ValueBearingSignRequest| {
                 Ok((0..3)
-                    .map(|_| strongbox_share_report(req.message_digest()))
+                    .map(|_| strongbox_share_report_for_device(1, req.message_digest()))
                     .collect())
             }));
 
-        let response = manager
-            .sign_value_bearing_provider(&request)
-            .expect("one-device cloned reports should compose");
-        let attestation_json = response
-            .device_attestation
-            .as_deref()
-            .expect("value-bearing response must carry an attestation")
-            .to_string();
-
-        let now_secs = crate::enclave::trusted_unix_time_secs().unwrap();
-        let verified = ValueBearingSignResponse::from_provider_at_time(
-            &request,
-            response,
-            manager.signer_capability(),
-            now_secs,
-        );
+        let result = manager.sign_value_bearing_provider(&request);
         assert!(
-            verified.is_ok(),
-            "single-device 2-of-3 composition should verify: {verified:?}"
+            result.is_err(),
+            "one-device cloned reports must not compose, got: {result:?}"
         );
-
-        let report: serde_json::Value = serde_json::from_str(&attestation_json).unwrap();
-        // The composite attestation is self-asserted: no signature, no chain.
-        assert!(report["signature"].as_array().is_some_and(Vec::is_empty));
-        assert!(report["certificate_chain"]
-            .as_array()
-            .is_some_and(Vec::is_empty));
-        assert_eq!(report["threshold_min_signers"], serde_json::json!(2));
-        let shares = report["threshold_shares"].as_array().unwrap();
-        assert_eq!(shares.len(), 3);
-        // All three share reports attest with the same device certificate.
-        for share in shares.iter().skip(1) {
-            assert_eq!(share["certificate_chain"], shares[0]["certificate_chain"]);
-        }
     }
 
     /// Delegates to `FrostThresholdSigner` but simulates one operator being
@@ -512,10 +667,61 @@ mod tests {
     }
 
     #[test]
+    fn custody_free_coordinator_signs_with_subset_and_holds_no_shares() {
+        // Issue #726 F4 fix (#745): the coordinator holds only the public key
+        // package; operators sign locally; any 2-of-3 subset produces a valid
+        // signature and one offline operator does not halt signing.
+        use crate::enclave::separated::ThresholdOperator;
+        let (key_packages, verifying_key_package) =
+            crate::protocol::frost_crypto::trusted_dealer_keygen(2, 3).unwrap();
+        let coordinator = ThresholdEnclaveManager::from_public_key_package(
+            Box::new(FrostThresholdSigner::new()),
+            verifying_key_package,
+            2,
+            3,
+        )
+        .expect("custody-free coordinator should construct");
+        assert!(!coordinator.holds_secret_shares());
+        assert_eq!(coordinator.min_signers(), 2);
+        assert_eq!(coordinator.max_signers(), 3);
+
+        // In-process signing must fail closed: the coordinator has no shares.
+        let request = SignRequest {
+            algorithm: SigningAlgorithm::SchnorrSecp256k1,
+            message_hash: [0x42u8; 32].to_vec(),
+            derivation_path: "m/0".to_string(),
+            key_id: "threshold-key".to_string(),
+            taproot_tweak: None,
+        };
+        let err = coordinator
+            .sign(request)
+            .expect_err("custody-free coordinator must not sign in-process");
+        assert!(format!("{err:?}").contains("custody-free"), "{err:?}");
+
+        // Sign with subset {1,3}: operator 2 is offline, yet signing succeeds.
+        let message = [0x5Au8; 32];
+        let mut op1 = ThresholdOperator::from_key_package(1, key_packages[0].clone()).unwrap();
+        let mut op3 = ThresholdOperator::from_key_package(3, key_packages[2].clone()).unwrap();
+        let (_, c1) = op1.commit().unwrap();
+        let (_, c3) = op3.commit().unwrap();
+        let signing_package = coordinator
+            .signing_package(&message, &[(1, c1), (3, c3)])
+            .unwrap();
+        let s1 = op1.sign(&signing_package).unwrap();
+        let s3 = op3.sign(&signing_package).unwrap();
+        let signature = coordinator
+            .aggregate(&signing_package, &[(1, s1), (3, s3)])
+            .expect("2 of 3 signers must produce a signature");
+        assert_eq!(signature.len(), 128);
+    }
+
+    #[test]
+    #[allow(deprecated)]
     fn threshold_signing_halts_when_any_operator_is_offline() {
-        // Issue #726 finding F4: `ThresholdEnclaveManager::threshold_sign`
-        // drives every stored key package (no M-of-N subset selection), so with
-        // min_signers=2 of n=3 a single unreachable operator halts signing.
+        // Historical characterisation of the pre-F4 `threshold_sign` path, which
+        // drives every stored key package (no M-of-N subset selection) and so
+        // halts when any operator is offline. Retained to document why that
+        // custody model is deprecated in favour of the separated flow above.
         let (key_packages, verifying_key_package) =
             crate::protocol::frost_crypto::trusted_dealer_keygen(2, 3).unwrap();
         let offline = key_packages[2].clone();
@@ -540,7 +746,7 @@ mod tests {
         };
         let err = manager
             .sign(request)
-            .expect_err("F4: one offline operator of three halts signing despite min_signers=2");
+            .expect_err("legacy all-shares path halts when one operator is offline");
         assert!(
             format!("{err:?}").contains("operator offline"),
             "unexpected error: {err:?}"
@@ -548,14 +754,13 @@ mod tests {
     }
 
     #[test]
-    fn value_bearing_response_replays_across_operation_contexts() {
-        // Issue #726 finding F6: `SignerKeyBindingEvidence` hashes the key id,
-        // derivation path, public keys, operation digest, purpose token,
-        // attestation purpose, and algorithm - but not the `OperationContext`
-        // domain or context payload. The challenge nonce is just the message
-        // digest. A provider response captured for one operation context
-        // therefore verifies verbatim against a different request whose domain
-        // and context payload differ while the digest is unchanged.
+    fn value_bearing_response_does_not_replay_across_operation_contexts() {
+        // Issue #726 finding F6 fix (#746): `SignerKeyBindingEvidence` now also
+        // hashes the `OperationContext` (domain + purpose + context payload)
+        // into `operation_context_hash`. A provider response captured for one
+        // operation context no longer verifies against a different request whose
+        // domain or context payload differ, even when the message digest is
+        // unchanged.
         use crate::enclave::{
             OperationContext, SignerKeyBinding, TrustRequirement, ValueBearingPurpose,
             ValueBearingSignResponse,
@@ -586,8 +791,8 @@ mod tests {
 
         let manager =
             manager.with_share_report_provider(Arc::new(|req: &ValueBearingSignRequest| {
-                Ok((0..3)
-                    .map(|_| strongbox_share_report(req.message_digest()))
+                Ok((1..=3u8)
+                    .map(|slot| strongbox_share_report_for_device(slot, req.message_digest()))
                     .collect())
             }));
 
@@ -612,8 +817,8 @@ mod tests {
             now_secs,
         );
         assert!(
-            replayed.is_ok(),
-            "F6: response captured for context A was expected to replay into context B: {replayed:?}"
+            replayed.is_err(),
+            "F6: response captured for context A must not replay into context B, got: {replayed:?}"
         );
     }
 }

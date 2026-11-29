@@ -205,6 +205,7 @@ impl VerifiedOperation {
                         crate::enclave::attestation::AttestationReportType::DeviceIntegrity,
                     threshold_min_signers: None,
                     threshold_shares: None,
+                    threshold_participants: None,
                     level: crate::enclave::attestation::AttestationLevel::TEE,
                     challenge_nonce: canonical_intent_hash.to_vec(),
                     signature: Vec::new(),
@@ -1484,6 +1485,7 @@ mod rail_proxy_tests {
             report_type: AttestationReportType::DeviceIntegrity,
             threshold_min_signers: None,
             threshold_shares: None,
+            threshold_participants: None,
             level: AttestationLevel::TEE,
             challenge_nonce: nonce,
             signature: Vec::new(),
@@ -1544,6 +1546,7 @@ mod rail_proxy_tests {
                 report_type: AttestationReportType::DeviceIntegrity,
                 threshold_min_signers: None,
                 threshold_shares: None,
+                threshold_participants: None,
                 level: AttestationLevel::TEE,
                 challenge_nonce: request.message_digest().to_vec(),
                 signature: Vec::new(),
@@ -1569,6 +1572,10 @@ mod rail_proxy_tests {
                     request.key_binding().public_key(),
                     &operation_public_key,
                     request.message_digest(),
+                    &request
+                        .operation_context()
+                        .canonical_digest()
+                        .expect("operation context digest"),
                     request.operation_context().purpose().canonical_token(),
                     AttestationPurpose::Sign,
                     attestation_algorithm,
