@@ -52,20 +52,20 @@ cargo test --features frost-crypto     # 697 unit + 44 integration = 741 (1 igno
 
 ## Org Map & Cross-Repo State (Session 64)
 
-### Conxian org (13 repos: 11 public + 2 private)
+### Conxian org (14 repos: 11 public + 3 private)
 - **SDK layer**: `conxius-enclave-sdk` (this repo — TEE/hardware signing), `lib-conxian-core` (shared primitives).
 - **Infra/services**: `conxian-nexus` (Postgres/Redis "delivery runtime", Rust `sqlx`+`redis`), `conxian-gateway` (Redis middleware, ISO20022), `conxian-business` (control plane).
-- **Product**: `conxius-wallet` (Android wallet), `conxian_market`, `conxius-platform` (dev/ops). Retired/archived: `Conxian` (Stacks/Clarity), `conxian_ui`, `conxius-orbit`.
-- **Web/sites**: `conxian-labs-site`, `conxian.github.io` (archived).
-- **Org governance**: `.github` (public defaults/guidance), `.github-private` (central "Map and Guide", private).
+- **Product**: `conxius-wallet` (Android wallet), `conxian_market`, `conxius-platform` (dev/ops). Deleted (not on GitHub): `Conxian` (Stacks/Clarity), `conxian_ui`, `conxius-orbit`.
+- **Web/sites**: `conxian-labs-site`, `conxian-org-site`, `conxian.github.io` (archived).
+- **Org governance**: `.github` (public defaults/guidance), `.github-private` (central "Map and Guide", private), `conxian-tenant0-access` (private access vault).
 
 Full inventory + phased plan: `docs/ORG_WIDE_PHASED_PLAN.md`.
 
 ### Dependency chain (already wired)
 `conxian-nexus` → `lib-conxian-core` (`full-sdk`) → `conxius-enclave-sdk` (optional `enclave` feature). The `ReplayStore` trait is in this repo; production backends belong in services, NOT this library.
 
-### Neon projects (7) → repos
-`Conxian Nexus` (region: eu-central-1, pg17) = nexus · `conxian-core` = lib-conxian-core · `Software dev kit` = SDK · `Gateway` = gateway · `Business Operating System` = business · `market` = conxian_market.
+### Neon projects (8 in `Conxian Labs`) → repos
+`Conxian Nexus` (region: aws-us-west-2, pg19) = nexus · `conxian-core` (pg18) = lib-conxian-core · `Software dev kit` (pg18) = SDK · `Gateway` (aws-us-west-2, pg19) = gateway · `Business Operating System` (pg18) = business · `Business Operating System (pg19)` = business · `conxius-platform` (pg18) = platform · `market` (aws-eu-central-1, pg18) = conxian_market. Two further Neon organisations hold 4 Vercel-created pg18 projects and 0 projects respectively.
 
 ### Cross-repo work state (Session 64 — post-audit)
 - **This repo (Session 64)**: KB→code→CI audit + remediation **PR #329 merged**. Live verification (Rust 1.98.1): `cargo test --locked` 661 passed / `--all-features` 677 passed; `clippy -D warnings` + `fmt` clean; `cargo audit` 0 vulns + `cargo deny` ok. crates.io cleanup: yanked `lib-conclave-sdk@2.0.8` (DEP-003 resolved) + `anya-core@1.2.0`. Dep-scan config: added `RUSTSEC-2023-0089` (atomic-polyfill) to `.cargo/audit.toml`, removed orphaned root `audit.toml`.
