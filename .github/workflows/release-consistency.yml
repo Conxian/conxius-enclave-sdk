@@ -1,0 +1,65 @@
+name: Release consistency
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to verify (X.Y.Z or vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Tag, manifest, changelog, and README agree
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify release metadata
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          python3 - "$INPUT_VERSION" <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          raw = sys.argv[1] or os.environ.get("GITHUB_REF_NAME", "")
+          version = raw[1:] if raw.startswith("v") else raw
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              raise SystemExit(f"::error::Not a SemVer version: {raw!r}")
+
+          cargo_version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+          if cargo_version != version:
+              raise SystemExit(
+                  f"::error::Cargo.toml is {cargo_version}, but release is {version}"
+              )
+
+          changelog = Path("CHANGELOG.md").read_text()
+          if not re.search(rf"(?m)^## \[{re.escape(version)}\](?: - \d{{4}}-\d{{2}}-\d{{2}})?$", changelog):
+              raise SystemExit(f"::error::CHANGELOG.md has no dated [{version}] section")
+
+          readme = Path("README.md").read_text()
+          if f"v{version}" not in readme:
+              raise SystemExit(f"::error::README.md does not name v{version}")
+
+          if os.environ.get("GITHUB_REF_TYPE") == "tag":
+              tag = f"v{version}"
+              tagged = subprocess.check_output(["git", "rev-parse", f"{tag}^{{commit}}"], text=True).strip()
+              if tagged != os.environ["GITHUB_SHA"]:
+                  raise SystemExit(f"::error::{tag} points at {tagged}, not the workflow commit")
+
+          print(f"Release {version} is consistent across tag, Cargo.toml, CHANGELOG.md, and README.md")
+          PY
