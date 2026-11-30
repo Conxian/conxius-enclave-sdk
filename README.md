@@ -24,9 +24,9 @@ The `2.1.0` release adds the [`licensing`](https://docs.rs/conxius-enclave-sdk/l
 ## Quick Start
 
 ```bash
-# Pin a reviewed 2.x artifact only after checking its release evidence.
+# Pin the latest published release. Do not pin 2.2.0 until it is tagged and published.
 [dependencies]
-conxius-enclave-sdk = { git = "https://github.com/Conxian/conxius-enclave-sdk", tag = "v2.2.0" }
+conxius-enclave-sdk = { git = "https://github.com/Conxian/conxius-enclave-sdk", tag = "v2.1.0" }
 ```
 
 ## Purpose
