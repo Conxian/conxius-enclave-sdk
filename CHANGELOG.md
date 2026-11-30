@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.2.0]
+## [Unreleased]
 
 ### Added
 - `Fdc3Payment`, `Fdc3Party`, and `Fdc3Context::payment` implement the standard FDC3 3.0 `fdc3.payment` context. `Fdc3Payment::validate` checks the type, positive amount, ISO 4217 currency, payment identifier, debtor/creditor accounts, and field bounds before signing.
@@ -14,7 +14,6 @@
 ### Breaking
 - `WasmIntentClient::settlement_context` is renamed to `legacy_settlement_context`; new callers must use `payment_context`. `Fdc3Context::settlement` is deprecated in favour of `Fdc3Context::payment`.
 - The `conxian.settlement` context remains only for pre-migration reconstruction and hash-version-1 verification. It is not emitted by any current constructor.
-## [Unreleased]
 
 ### Added
 - **Separated-share threshold signing** (`src/enclave/separated.rs`, Issue #726 finding F4 / #745): `ThresholdOperator` owns exactly one key package (its own secret share, zeroized on drop, single-use nonces) and `ThresholdCoordinator` holds only public material. Any `t`-of-`n` subset signs, so one offline operator no longer halts release signing, and no process ever holds enough shares to reconstruct the full key.
