@@ -4,7 +4,7 @@ Bitcoin-rooted universal-chain capability truth is recorded in the support inven
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/Security-Policy-red.svg)](SECURITY.md)
-[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/status-stable%20(conditional)-green.svg)](PRODUCTION_READINESS.md)
 
 **Hardware-backed security primitives for the broader Conxian ecosystem.**
@@ -15,9 +15,9 @@ The SDK provides a high-integrity root of trust for security-sensitive wallet, s
 
 **Stable (conditional).** The 2.x line is verified stable for the non-signing capability surface under the [2026-09-29 production-enablement audit](./docs/audits/PRODUCTION_ENABLEMENT_AUDIT_2026-09-29.md); value-bearing signing remains conditional pending the #240 release-signing contract and independent cryptographic review. Do **not** enable value-bearing production signing or settlement from this tree.
 
-The latest visible GitHub release/tag is `v2.2.0` as of 2026-11-28. `Cargo.toml` declares package version `2.2.0`, aligned with the latest release tag. Review the [support inventory](./docs/architecture/support-inventory.json) for exact, non-interchangeable counts and the [capability matrix](./docs/architecture/CAPABILITY_MATRIX.md) for the evidence boundary of each surface.
+The latest published GitHub release/tag is `v2.1.0` (2026-10-30). `Cargo.toml` declares the working package version `2.2.0`, which is not yet tagged, released, or published to crates.io. The latest crates.io version is `2.1.0`. Review the [support inventory](./docs/architecture/support-inventory.json) for exact, non-interchangeable counts and the [capability matrix](./docs/architecture/CAPABILITY_MATRIX.md) for the evidence boundary of each surface.
 
-The `2.2.0` release adds the standard FDC3 3.0 `fdc3.payment` context and versioned swap-intent hashing. `fdc3.payment` intents use canonical hash version 2; every other intent, including the legacy `conxian.settlement` extension, keeps version 1. Version 1 hashing refuses a payment context so a caller cannot downgrade past the payment fields. See [`CHANGELOG.md`](./CHANGELOG.md) for the breaking wasm rename.
+The unreleased `2.2.0` line adds the standard FDC3 3.0 `fdc3.payment` context and versioned swap-intent hashing. `fdc3.payment` intents use canonical hash version 2; every other intent, including the legacy `conxian.settlement` extension, keeps version 1. Version 1 hashing refuses a payment context so a caller cannot downgrade past the payment fields. See [`CHANGELOG.md`](./CHANGELOG.md) for the breaking wasm rename.
 
 The `2.1.0` release adds the [`licensing`](https://docs.rs/conxius-enclave-sdk/latest/conxius_enclave_sdk/licensing/) module — digital license terms and zero-manual-onboarding verification (Ed25519-signed license claims, self-contained API-key minting/verification, seat allocation, and capability gating) — and removes the `crypto-bigint` dependency from the default graph (RUSTSEC-2026-0387).
 
