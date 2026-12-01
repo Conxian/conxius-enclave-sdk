@@ -30,18 +30,39 @@ jobs:
           gh pr list --repo "$REPO" --state open --author "app/dependabot" \
             --base dev --limit 100 --json number -q '.[].number' | while read -r pr; do
               echo "Evaluating #$pr"
-              sensitive=false
+              allowed=true
               while read -r path; do
                 case "$path" in
-                  .github/workflows/*|.github/actions/*|action.yml|action.yaml)
-                    sensitive=true
+                  # JavaScript / Node
+                  package.json|package-lock.json|npm-shrinkwrap.json|yarn.lock|pnpm-lock.yaml|pnpm-workspace.yaml|*/package.json|*/package-lock.json|*/npm-shrinkwrap.json|*/yarn.lock|*/pnpm-lock.yaml|*/pnpm-workspace.yaml|\
+                  # Python
+                  requirements.txt|requirements-*.txt|pyproject.toml|poetry.lock|Pipfile|Pipfile.lock|*/requirements.txt|*/requirements-*.txt|*/pyproject.toml|*/poetry.lock|*/Pipfile|*/Pipfile.lock|\
+                  # Ruby
+                  Gemfile|Gemfile.lock|*/Gemfile|*/Gemfile.lock|\
+                  # PHP
+                  composer.json|composer.lock|*/composer.json|*/composer.lock|\
+                  # Java / Gradle / Maven
+                  pom.xml|build.gradle|build.gradle.kts|settings.gradle|settings.gradle.kts|gradle.properties|*/pom.xml|*/build.gradle|*/build.gradle.kts|*/settings.gradle|*/settings.gradle.kts|*/gradle.properties|\
+                  # .NET
+                  *.csproj|*.fsproj|*.vbproj|packages.lock.json|Directory.Packages.props|*/packages.lock.json|*/Directory.Packages.props|\
+                  # Go
+                  go.mod|go.sum|*/go.mod|*/go.sum|\
+                  # Rust
+                  Cargo.toml|Cargo.lock|*/Cargo.toml|*/Cargo.lock|\
+                  # Elixir
+                  mix.exs|mix.lock|*/mix.exs|*/mix.lock|\
+                  # Terraform
+                  .terraform.lock.hcl|*/.terraform.lock.hcl)
+                    ;;
+                  *)
+                    allowed=false
                     break
                     ;;
                 esac
               done < <(gh pr view "$pr" --repo "$REPO" --json files -q '.files[].path')
 
-              if [ "$sensitive" = true ]; then
-                echo "Skipping #$pr: touches sensitive automation paths"
+              if [ "$allowed" != true ]; then
+                echo "Skipping #$pr: includes files outside dependency manifest/lockfile allowlist"
                 continue
               fi
 
