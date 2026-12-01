@@ -59,9 +59,14 @@ mod tests {
         let signing_key = signing_key();
         let message = b"conxian-release-quorum-test";
         let signature: p256::ecdsa::Signature = signing_key.sign(message);
-        let spki = signing_key.verifying_key().to_public_key_der().expect("SPKI");
+        let spki = signing_key
+            .verifying_key()
+            .to_public_key_der()
+            .expect("SPKI");
 
-        assert!(verify_kms_ecdsa_p256(message, &der_signature(&signature), spki.as_bytes()).unwrap());
+        assert!(
+            verify_kms_ecdsa_p256(message, &der_signature(&signature), spki.as_bytes()).unwrap()
+        );
     }
 
     #[test]
@@ -69,15 +74,27 @@ mod tests {
         let signing_key = signing_key();
         let message = b"conxian-release-quorum-test";
         let signature: p256::ecdsa::Signature = signing_key.sign(message);
-        let spki = signing_key.verifying_key().to_public_key_der().expect("SPKI");
+        let spki = signing_key
+            .verifying_key()
+            .to_public_key_der()
+            .expect("SPKI");
 
-        assert!(!verify_kms_ecdsa_p256(b"tampered", &der_signature(&signature), spki.as_bytes()).unwrap());
+        assert!(
+            !verify_kms_ecdsa_p256(b"tampered", &der_signature(&signature), spki.as_bytes())
+                .unwrap()
+        );
     }
 
     #[test]
     fn rejects_malformed_der() {
         let signing_key = signing_key();
-        let spki = signing_key.verifying_key().to_public_key_der().expect("SPKI");
-        assert!(verify_kms_ecdsa_p256(b"msg", &[0x30, 0x03, 0x02, 0x01, 0x00], spki.as_bytes()).is_err());
+        let spki = signing_key
+            .verifying_key()
+            .to_public_key_der()
+            .expect("SPKI");
+        assert!(
+            verify_kms_ecdsa_p256(b"msg", &[0x30, 0x03, 0x02, 0x01, 0x00], spki.as_bytes())
+                .is_err()
+        );
     }
 }
