@@ -29,6 +29,22 @@ jobs:
           set -euo pipefail
           gh pr list --repo "$REPO" --state open --author "app/dependabot" \
             --base dev --limit 100 --json number -q '.[].number' | while read -r pr; do
+              echo "Evaluating #$pr"
+              sensitive=false
+              while read -r path; do
+                case "$path" in
+                  .github/workflows/*|.github/actions/*|action.yml|action.yaml)
+                    sensitive=true
+                    break
+                    ;;
+                esac
+              done < <(gh pr view "$pr" --repo "$REPO" --json files -q '.files[].path')
+
+              if [ "$sensitive" = true ]; then
+                echo "Skipping #$pr: touches sensitive automation paths"
+                continue
+              fi
+
               echo "Arming auto-merge on #$pr"
               gh pr merge --auto --merge "$pr" --repo "$REPO" || true
             done
