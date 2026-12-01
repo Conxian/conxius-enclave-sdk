@@ -908,6 +908,7 @@ dependencies = [
  "k256 0.14.0",
  "lightning-invoice",
  "musig2",
+ "p256",
  "p384",
  "pbkdf2",
  "quick-xml",
