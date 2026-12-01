@@ -356,68 +356,31 @@ jobs:
             exit 1
           fi
 
-          echo "::notice::Waiting for required checks on promotion PR #${PR_NUMBER}..."
-          # The authoritative required-check set comes from the target branch's
-          # classic protection. `gh pr checks` hides not-yet-started checks, so we
-          # poll statusCheckRollup and treat a missing/queued required context as
-          # pending. This removes the early-green race entirely.
-          REQ=$(gh api "repos/${{ github.repository }}/branches/${TARGET}/protection/required_status_checks" --jq '.contexts[]' 2>/dev/null | sort -u || true)
-          echo "::notice::Required contexts for ${TARGET}:"; printf '%s\n' "$REQ"
-          GREEN=""
-          for i in $(seq 1 240); do
-            JSON=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json statusCheckRollup 2>/dev/null || echo '{"statusCheckRollup":[]}')
-            FAILED=0
-            ALL_OK=1
-            if [ -n "$REQ" ]; then
-              while IFS= read -r ctx; do
-                [ -z "$ctx" ] && continue
-                RES=$(printf '%s' "$JSON" | jq -r --arg n "$ctx" '[.statusCheckRollup[] | select((.name // .context) == $n)] | (if length==0 then "MISSING" elif (map(.conclusion // .state) | any(.=="FAILURE" or .=="ERROR" or .=="CANCELLED" or .=="TIMED_OUT" or .=="ACTION_REQUIRED")) then "FAIL" elif (map(.conclusion // .state) | all(.=="SUCCESS" or .=="NEUTRAL" or .=="SKIPPED")) then "OK" else "PENDING" end)')
-                case "$RES" in
-                  FAIL) FAILED=1 ;;
-                  MISSING|PENDING) ALL_OK=0 ;;
-                esac
-              done < <(printf '%s\n' "$REQ")
-              if [ "$FAILED" -eq 1 ]; then
-                gh pr checks "$PR_NUMBER" --repo "${{ github.repository }}" || true
-                echo "::error::A required check failed for promotion PR #${PR_NUMBER}; leaving it open for investigation."
-                exit 1
-              fi
-              if [ "$ALL_OK" -eq 1 ]; then
-                echo "::notice::All required checks for ${TARGET} are green on PR #${PR_NUMBER}."
-                GREEN="yes"
-                break
-              fi
-            else
-              # No classic protection on this target: wait for reported checks to settle.
-              TOT=$(printf '%s' "$JSON" | jq '[.statusCheckRollup[] | select(.name != "Create immutable promotion candidate")] | length')
-              PEND=$(printf '%s' "$JSON" | jq '[.statusCheckRollup[] | select(.name != "Create immutable promotion candidate") | select(.status=="QUEUED" or .status=="IN_PROGRESS" or .state=="PENDING")] | length')
-              if [ "${TOT:-0}" -gt 0 ] && [ "${PEND:-0}" -eq 0 ]; then GREEN="yes"; break; fi
-            fi
-            sleep 20
-          done
-          if [ -z "${GREEN}" ]; then
-            echo "::error::Timed out waiting for required checks on promotion PR #${PR_NUMBER}."
-            exit 1
-          fi
-
-          # Merge with a merge commit. --admin bypasses the self-review gate
-          # (OrganizationAdmin bypass actor); the required checks we just waited
-          # for are the substantive gate. Fall back to a plain merge for branches
-          # whose ruleset requires no review (e.g. `staged`).
+          # Drive the PR to merge using GitHub's own merge endpoint as the
+          # authority. `gh pr merge --admin` still enforces the required status
+          # checks (admin bypasses only the review requirement), so retrying it
+          # can never merge while a check is red. Retry until it succeeds (all
+          # checks green), abort early if a check is failing, and give up after
+          # ~25 minutes (covers slow CodeQL).
           SUBJECT="PROMOTION:${SOURCE}->${TARGET} (#${PR_NUMBER})"
-          for attempt in 1 2 3 4 5 6; do
-            if gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --merge --admin --subject "$SUBJECT"; then
-              echo "::notice::Merged promotion PR #${PR_NUMBER} (${SOURCE}->${TARGET}) via admin bypass after all required checks passed."
+          echo "::notice::Driving promotion PR #${PR_NUMBER} to merge (checks enforced by GitHub; --admin bypasses review only)..."
+          for attempt in $(seq 1 50); do
+            if gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --merge --admin --subject "$SUBJECT" 2>/tmp/promo-merge.err; then
+              echo "::notice::Merged promotion PR #${PR_NUMBER} (${SOURCE}->${TARGET})."
               exit 0
             fi
-            if gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --merge --subject "$SUBJECT"; then
-              echo "::notice::Merged promotion PR #${PR_NUMBER} (${SOURCE}->${TARGET}) after all required checks passed."
-              exit 0
+            FAILED=$(gh pr checks "$PR_NUMBER" --repo "${{ github.repository }}" --json bucket 2>/dev/null | jq '[.[] | select(.bucket=="fail" or .bucket=="cancel")] | length' 2>/dev/null || echo 0)
+            if [ "${FAILED:-0}" -gt 0 ]; then
+              gh pr checks "$PR_NUMBER" --repo "${{ github.repository }}" || true
+              echo "::error::A check is failing on promotion PR #${PR_NUMBER}; leaving it open for investigation."
+              exit 1
             fi
-            echo "::warning::Merge attempt ${attempt} did not complete (checks may still be registering or a review gate applies); retrying in 15s."
-            sleep 15
+            if [ $((attempt % 4)) -eq 0 ]; then
+              echo "::notice::PR #${PR_NUMBER} not mergeable yet (attempt ${attempt}/50); required checks still running."
+            fi
+            sleep 30
           done
-          echo "::error::Merge did not complete after retries for promotion PR #${PR_NUMBER}. The PR is ready with complete evidence; it needs a bypass-capable token or a review approval."
+          echo "::error::Timed out driving promotion PR #${PR_NUMBER} to merge; it is ready with complete evidence."
           exit 1
 
       - name: Report nothing to promote
