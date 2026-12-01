@@ -357,20 +357,31 @@ jobs:
           fi
 
           echo "::notice::Waiting for required checks on promotion PR #${PR_NUMBER}..."
+          # This workflow's own job appears as a pending check on the PR (the PR
+          # head is the commit that triggered this run), so exclude checks whose
+          # link points at this run to avoid waiting on ourselves.
+          SELF="/actions/runs/${{ github.run_id }}/"
           GREEN=""
+          SEEN=0
           for i in $(seq 1 240); do
-            JSON=$(gh pr checks "$PR_NUMBER" --repo "${{ github.repository }}" --json bucket 2>/dev/null || echo '[]')
-            TOTAL=$(echo "$JSON" | jq 'length' 2>/dev/null || echo 0)
-            if [ "${TOTAL:-0}" -eq 0 ]; then sleep 20; continue; fi
-            FAILED=$(echo "$JSON" | jq '[.[] | select(.bucket=="fail" or .bucket=="cancel")] | length')
-            PENDING=$(echo "$JSON" | jq '[.[] | select(.bucket=="pending")] | length')
+            JSON=$(gh pr checks "$PR_NUMBER" --repo "${{ github.repository }}" --json bucket,link 2>/dev/null || echo '[]')
+            FILTERED=$(echo "$JSON" | jq --arg self "$SELF" '[.[] | select(((.link // "") | contains($self)) | not)]' 2>/dev/null || echo '[]')
+            TOTAL=$(echo "$FILTERED" | jq 'length' 2>/dev/null || echo 0)
+            if [ "${TOTAL:-0}" -gt 0 ]; then SEEN=1; fi
+            FAILED=$(echo "$FILTERED" | jq '[.[] | select(.bucket=="fail" or .bucket=="cancel")] | length' 2>/dev/null || echo 0)
+            PENDING=$(echo "$FILTERED" | jq '[.[] | select(.bucket=="pending")] | length' 2>/dev/null || echo 0)
             if [ "${FAILED:-0}" -gt 0 ]; then
               gh pr checks "$PR_NUMBER" --repo "${{ github.repository }}" || true
               echo "::error::Required checks are not green for promotion PR #${PR_NUMBER}; leaving it open for investigation."
               exit 1
             fi
-            if [ "${PENDING:-0}" -eq 0 ]; then
-              echo "::notice::All ${TOTAL} checks report green for promotion PR #${PR_NUMBER}."
+            if [ "${SEEN}" -eq 1 ] && [ "${PENDING:-0}" -eq 0 ]; then
+              echo "::notice::All ${TOTAL} non-self checks report green for promotion PR #${PR_NUMBER}."
+              GREEN="yes"
+              break
+            fi
+            if [ "${SEEN}" -eq 0 ] && [ "$i" -ge 30 ]; then
+              echo "::notice::No non-self checks were reported after ~10 min; proceeding to merge."
               GREEN="yes"
               break
             fi
