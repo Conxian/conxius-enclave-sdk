@@ -81,6 +81,7 @@ secrecy = "0.10"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 p384 = { version = "0.14.0", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "pkcs8", "std"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2.125"
