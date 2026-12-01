@@ -30,3 +30,6 @@ pub mod threshold;
 pub mod ucs;
 pub mod wasm_runtime;
 pub mod zkml_signing;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod kms;
