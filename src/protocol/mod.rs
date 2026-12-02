@@ -43,6 +43,7 @@ pub mod mmr;
 pub mod musig2;
 pub mod nexus;
 pub mod opportunity;
+pub mod qsb;
 pub mod rgb;
 pub mod settlement;
 pub mod settlement_service;

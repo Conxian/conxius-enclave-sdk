@@ -187,6 +187,35 @@ The [capability evidence JSON](docs/architecture/capability-evidence.json) is th
 - **Recommendation**: Track upstream convergence (alloy/musig2 moving to `0.33.x`, or stable `bitcoin 0.33.x`) and replace serialization bridges with type-identical calls once a single version dominates.
 - **Status**: Active; no correctness issue observed, tests green.
 
+#### SEC-007: Quantum-exposure acknowledgement absent from the value-bearing policy
+- **Category**: Security / Architecture
+- **Priority**: P2 - High
+- **Description**: The SDK signs Bitcoin Taproot key-path spends by default (`TaprootManager::sign_taproot_v1`, `UniversalChainSigner::sign_bitcoin_taproot`). A Taproot output stores its tweaked key unhashed, so the key is exposed at rest; the same is true of P2PK and any address whose key is already on chain. Nothing in the value-bearing policy distinguishes an output class whose spend leaks a discrete-log-exposed key from one that does not, and no acknowledgement is required before such a spend.
+- **Risk**: A wallet built on this SDK can move value out of a quantum-exposed output class with no signal to the operator, and without the fresh single-use key a migration into a hash-locked construction needs.
+- **Recommendation**: Extend the `ValueBearingPurpose` / `VALUE_BEARING_POLICY_ID` policy layer with a `BitcoinOutputClass`-keyed exposure rule: value-bearing spends from `QsbMigrationClass::KeyAlreadyExposed` outputs require an explicit quantum-exposure acknowledgement and a fresh derivation. `src/protocol/qsb.rs` already classifies the output classes; the policy binding is what is missing. Blocked on the acknowledgement taxonomy, which needs product input.
+- **Second dimension (forward capability)**: the acknowledgement only covers the *loss* side. If a PQ soft fork ever disables ECDSA, an already-derived BIP-86 Taproot wallet needs a **seed→output-key provenance proof** to spend at all — the approach prototyped by `roasbeef`'s zk-STARK BIP-32 recovery (`bip32-pq-zkp`, bitcoin-dev 2026-04-08). That is research, not a spec, and is **not** implemented here. The tracked point is narrower: our derivation surface should not make such a proof *unconstructible* later, and we should not commit to a seed-derivation scheme that forecloses it. Recorded so the constraint is visible before anyone changes derivation.
+- **Affected Files**: `src/enclave/mod.rs`, `src/signing/ucs.rs`, `src/protocol/qsb.rs`
+- **Tracking**: [#890](https://github.com/Conxian/conxius-enclave-sdk/issues/890) (policy half), umbrella [#889](https://github.com/Conxian/conxius-enclave-sdk/issues/889)
+- **Study**: [`docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md`](docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md) §F3–F4 · [`docs/architecture/POST_QUANTUM_RESEARCH_WATCHLIST.md`](docs/architecture/POST_QUANTUM_RESEARCH_WATCHLIST.md)
+
+#### AR-014: No BIP-360 / P2MR output type
+- **Category**: Architecture / Protocol
+- **Priority**: P3 - Medium
+- **Description**: BIP-360 (`P2MR`, pay-to-merkle-root) proposes removing Taproot's key-path spend so an output never carries an unhashed key. The SDK models OP_CAT/CTV/APO covenant patterns (`src/protocol/covenant.rs`) and BIP-110 reduced-data limits (`src/protocol/bip110.rs`), but has no P2MR output type and no way to express a script-path-only Taproot spend as a distinct class.
+- **Risk**: If BIP-360 activates, the SDK's primary Bitcoin signing surface becomes legacy and callers get no compile-time signal.
+- **Recommendation**: Track BIP-360 status. Add the output type only once the proposal is stable and a soft fork is scheduled; until then the classification in `BitcoinOutputClass` is the honest ceiling. Do not ship a speculative P2MR implementation.
+- **Tracking**: umbrella [#889](https://github.com/Conxian/conxius-enclave-sdk/issues/889) (trigger: BIP-360 activation)
+- **Related**: [`docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md`](docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md) §F3
+
+#### AR-015: QSB script-size figure is unreconciled (8,703 vs 9,923 bytes)
+- **Category**: Documentation / Evidence
+- **Priority**: P4 - Low
+- **Description**: The QSB reference repo publishes `pipeline/qsb_scriptpubkey.hex`, which measures **8,703 bytes**. Fireblocks' PQB whitepaper compares against **9,923 bytes** for "StarkWare's version", and press coverage repeats 9,923. The two differ by ~1.2 kB, which is consistent with a different parameter configuration (the repo ships `script_8p1b_8.txt` and `script_8p1b_7p2b.txt`) or with a preimage rather than a `scriptPubKey` measurement, but this has not been confirmed.
+- **Risk**: A single quoted script size can be lifted into a comparison or a limit check without saying which configuration it came from. The BIP-110 incompatibility conclusion is unaffected — every candidate figure is two orders of magnitude over the 34-byte cap — but the exact number is not safe to quote bare.
+- **Recommendation**: Resolve by building both published script configurations and measuring the resulting `scriptPubKey` length. Until then, `QsbScriptBudget::REFERENCE_SCRIPT_BYTES` (8,703) is documented as one configuration's measurement, and any external comparison should state its own figure.
+- **Tracking**: [#891](https://github.com/Conxian/conxius-enclave-sdk/issues/891), umbrella [#889](https://github.com/Conxian/conxius-enclave-sdk/issues/889)
+- **Related**: [`docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md`](docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md) §F2
+
 #### DOC-002: Missing Examples
 - **Category**: Documentation
 - **Priority**: P3
