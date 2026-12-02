@@ -42,6 +42,16 @@ The [capability evidence JSON](docs/architecture/capability-evidence.json) is th
 - **Resolution**: `bitcoin 0.33.0-beta` → `0.32.102` (converging on the stable `bdk_wallet` line) and `secp256k1 0.32.0-beta.2` → `0.33.1` (`recovery`,`std`). The yanked crate is fully removed from the lockfile; `frost-crypto` is unaffected (ZF FROST uses `k256`, not `secp256k1`). **Complete (2026-08-30)**: v2.0.17 released to crates.io, `lib-conxian-core` converged (#281/#280 merged), `conxian-nexus` re-pinned (#255), GitHub Releases backfilled for v2.0.16 + v2.0.17.
 
 
+#### CI-005: `dev` and `staged` enforce no required status checks
+- **Category**: CI/CD / Governance
+- **Priority**: P2 - High
+- **Description**: Only `main` carries a `required_status_checks` rule. `dev` and `staged` have rule types `["deletion","non_fast_forward","pull_request"]` with `required_approving_review_count: 0`, so a pull request can merge into either trunk while CI is pending or failing. Measured 2026-12-02 via `GET /repos/Conxian/conxius-enclave-sdk/rules/branches/{branch}`: `main` = deletion, non_fast_forward, **required_status_checks**, pull_request (1 review); `staged` and `dev` = deletion, non_fast_forward, pull_request (0 reviews).
+- **Observed**: PR #893 merged into `dev` at `2026-12-02T15:45:45Z` with `Linting`, `Rust Tests`, and `WASM Build` still pending. The post-merge run passed every check, so no harm resulted, but the merge was not gated on that outcome.
+- **Risk**: A broken change lands on `dev`/`staged` unverified and blocks the fleet. The "required checks still enforced" property that makes admin-merge and auto-merge safe does not hold below `main`. `docs/BRANCH_POLICY.md` §3 reads as if checks gate every merge, and `docs/BRANCH_PROTECTION.md` claims enforcement "across all branches" while never listing `dev` or `staged` — so reviewers assume a gate that is absent.
+- **Containment**: `main` is gated (checks + 1 review), so a broken change is still caught at the `staged` → `main` promotion. This is a defence-in-depth and early-warning gap, not an open path to production.
+- **Remediation**: Add a `required_status_checks` rule to `dev` and `staged` matching `main`'s set, then reconcile the two policy docs with the enforced state. **Requires human action**: `Conxian/.github` AGENTS.md forbids agents from modifying branch-protection rulesets without human review, so this is filed, not actioned.
+- **Tracking**: [#896](https://github.com/Conxian/conxius-enclave-sdk/issues/896)
+
 #### CI-004: crates.io release verification 403 + recovery tag gate
 - **Category**: CI/CD / Release
 - **Priority**: P1 - Critical
