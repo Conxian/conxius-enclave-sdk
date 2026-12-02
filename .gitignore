@@ -30,6 +30,7 @@ build/
 .cursor/
 .github/skills/
 .agent/
+.openhands/
 .gemini/
 .codex/
 .crush/

@@ -19,10 +19,15 @@
 - All new protocol modules implement `EnclaveManager::initialize()` (and `UniversalChainSigner::initialize()` for signing surfaces) for runtime state setup.
 - Value-bearing crypto is feature-gated and fails closed without the feature: `groth16` (BLS12-381 pairings), `frost-crypto` (ZF FROST v3), `cryptoki` (PKCS#11), `webauthn` (FIDO2), `fedimint-crypto` (BLS12-381 e-cash blinding + DLEQ).
 
-## Protocol Module Catalog — 43 Modules (25 blockchain + 18 infrastructure)
+## Protocol Module Catalog — 46 Modules
+
+> Authoritative count: `docs/architecture/support-inventory.json` → `measures.protocolModules`
+> (derived from non-test `pub mod` entries in `src/protocol/mod.rs`). The lists below are
+> curated groupings, not an exhaustive partition; `validate_support_inventory.py` fails CI if
+> the machine count drifts from the published one.
 
 ### Blockchain Protocols
-`bitcoin`, `bip322`, `bitvm`, `bitvm2`, `dlc`, `frost` (real ZF v3.0.0 backend), `frost_crypto`, `lightning` (BOLT 12/BIP-353), `lightning_channel`, `musig2`, `stacks` (Nakamoto), `covenant` (OP_CAT), `ark`, `cctp`, `mmr`, `ethereum` (EIP-1559), `solana`, `statechain` (Spark), `sidl`, `credit`, `fiat`, `asset` (42 chains), `bip110`, `babylon` (SDK-005), `rgb` (SDK-006)
+`bitcoin`, `bip322`, `bitvm`, `bitvm2`, `dlc`, `frost` (real ZF v3.0.0 backend), `frost_crypto`, `lightning` (BOLT 12/BIP-353), `lightning_channel`, `musig2`, `stacks` (Nakamoto), `covenant` (OP_CAT), `ark`, `cctp`, `mmr`, `ethereum` (EIP-1559), `solana`, `statechain` (Spark), `sidl`, `credit`, `fiat`, `asset` (42 chains), `bip110`, `babylon` (SDK-005), `rgb` (SDK-006), `qsb` (verification-only)
 
 ### Infrastructure & Integration
 `economy`, `intent`, `swap_router`, `solver`, `stablecoin_orchestrator`, `settlement`, `settlement_service`, `chain_abstraction`, `account_abstraction`, `control_model_adapter`, `job_card`, `a2p`, `opportunity`, `business`, `identity`, `bridges` (Bisq/Boltz/Changelly/NTT/Wormhole/x402; renamed from `rails` in v2.1.0), `nexus` (Fedimint/ROAST/`fedimint_crypto` BLS12-381 DLEQ), `zkml`

@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- **Quantum-Safe Bitcoin verification boundary** (`src/protocol/qsb.rs`, Issue #889 / #892): `is_der_encoded_signature` implements BIP-66 structural validity for a signature carrying a trailing sighash byte; `satisfies_hash_to_signature_puzzle` is the hash-to-DER gate shared by QSB and Fireblocks' PQB; `QsbRecoveryProblem` performs real `Q = u1·G + u2·R` recovery across both parities and re-derives a claimed hit, so a result can be checked in Rust rather than only in the public Python harness. `QsbManager` returns `ProtocolUnsupported` for candidate grinding, transaction assembly, and miner-direct submission. Verification-only: no key this SDK manages is claimed quantum-safe.
+- **`QsbScriptBudget::bip110_conflict`** measures a QSB/PQB script against the modelled BIP-110 limits. The reference constructions are 8,703 B (QSB, as measured) and 4,696 B (PQB, mainnet block 975,813) against a 34-byte `scriptPubKey` cap, so this family cannot satisfy BIP-110 at any figure.
+- **`BitcoinOutputClass::qsb_migration`** classifies output classes as `Migratable`, `KeyAlreadyExposed`, or `OutOfScope`. Advisory only: not consensus, and not a key-level risk assessment.
+- `docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md` and `docs/architecture/POST_QUANTUM_RESEARCH_WATCHLIST.md` record the study and a standing source inventory.
 - `Fdc3Payment`, `Fdc3Party`, and `Fdc3Context::payment` implement the standard FDC3 3.0 `fdc3.payment` context. `Fdc3Payment::validate` checks the type, positive amount, ISO 4217 currency, payment identifier, debtor/creditor accounts, and field bounds before signing.
 - `SwapIntent::canonical_hash_v1`, `canonical_hash_v2`, `canonical_bytes_v1`, and `canonical_bytes_v2` make the hash version explicit. `canonical_hash()` selects version 2 for `fdc3.payment` and version 1 for every other context. The version 1 methods return `None` for `fdc3.payment`, preventing a downgrade that omits the payment fields.
 - `WasmIntentClient::payment_context` exposes the standard payment context to WASM callers.
