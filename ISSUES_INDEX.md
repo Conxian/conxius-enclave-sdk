@@ -1,14 +1,20 @@
 # Conxius Enclave SDK Issues Index
 
 > Snapshot generated from the GitHub API at `2026-11-21T14:30:00Z`.
+>
+> **Partial sync (2026-12-02)**: issues #889–#892 were added by hand, with local
+> mirrors in `issues/0889.md`–`0892.md`. The rest of this file is unchanged from
+> the 2026-11-21 snapshot and is stale — GitHub reports 62 issues (13 open) and
+> 826 PRs, against 41/288 mirrored locally. Run `scripts/sync_issues.sh` for a
+> full refresh rather than trusting the counts below.
 
 > **Snapshot semantics:** This file is a point-in-time copy, not the live tracker. GitHub Issues is authoritative; open [the live issue list](https://github.com/Conxian/conxius-enclave-sdk/issues?q=is%3Aissue) before acting. Closed entries record a GitHub outcome only and do not establish implementation completeness, production readiness, security review, release acceptance, or support. See [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md).
 
 ## Summary
 
-- **Total Issues**: 56
-- **Open Issues**: 9
-- **Closed Issues**: 47
+- **Total Issues**: 62
+- **Open Issues**: 13
+- **Closed Issues**: 49
 
 ## Open Issues
 
@@ -46,6 +52,22 @@
 
 - [ ] [**#720**](https://github.com/Conxian/conxius-enclave-sdk/issues/720): Open call: independent co-signer for the 2-of-3 FROST release key (join the ceremony)
   - Labels: type:governance, priority:P0, state:intake, evidence:required
+  - Assigned: unassigned
+
+- [ ] [**#889**](https://github.com/Conxian/conxius-enclave-sdk/issues/889): [P2] Track post-quantum Bitcoin maturation: QSB/PQB, wallet-rescue, BIP-360
+  - Labels: bitcoin, research, protocol, type:research, priority:P2, state:intake
+  - Assigned: unassigned
+
+- [ ] [**#890**](https://github.com/Conxian/conxius-enclave-sdk/issues/890): [P2] Require quantum-exposure acknowledgement for value-bearing spends from key-exposed output classes
+  - Labels: bitcoin, cryptography, attestation, type:change, priority:P2, state:intake
+  - Assigned: unassigned
+
+- [ ] [**#891**](https://github.com/Conxian/conxius-enclave-sdk/issues/891): [P3] Reconcile QSB reference script size (8,703 vs 9,923 bytes)
+  - Labels: documentation, good first issue, technical-debt, bitcoin, priority:P3, state:intake
+  - Assigned: unassigned
+
+- [ ] [**#892**](https://github.com/Conxian/conxius-enclave-sdk/issues/892): [P3] Extend the QSB verifier to cover PQB `signature` and `timeline` stages
+  - Labels: bitcoin, cryptography, research, type:change, priority:P3, state:intake
   - Assigned: unassigned
 
 ## Recently Closed Issues

@@ -9,6 +9,83 @@
 
 This document captures external research findings relevant to the Conxius Enclave SDK's development trajectory. Each entry includes source links and applicability notes for future reference.
 
+## Session 88 — Quantum-Safe Bitcoin (QSB) alignment study (2026-12-02)
+
+Studied the StarkWare/Yukon Research/Eigen Labs Quantum-Safe Bitcoin optimization
+challenge and juxtaposed it against the SDK's Bitcoin surfaces. Full analysis in
+[`docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md`](docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md).
+
+- **What QSB is**: Levy's (StarkWare, April 2026) construction authorises a legacy
+  Bitcoin spend with hash preimage resistance instead of secp256k1 hardness. A
+  hardcoded ECDSA signature is checked against a transaction-bound key, then
+  `OP_RIPEMD160(key)` is interpreted as a second DER signature; the spend exists
+  only if the hash is structurally valid DER (~2^-46). Two HORS/Lamport digest
+  rounds select `t=9` of `n=150` dummy signatures. First mainnet spend: block
+  964,199 (2026-08-26), ~3,100 GPU-hours, ~$320.
+- **The challenge optimised the grind, not the protocol**: the public harness
+  (`Layr-Labs/quantum-safe-bitcoin-challenge`) scores verified candidates/s over
+  two workloads (pinning, subset selection). Its `leading_zero_bits ≥ N` gate is
+  an explicitly tunable *surrogate*; the protocol gate is DER validity. Reported
+  outcome: pinning ≈146M → ≈1.03B candidates/s on an RTX 4090, estimated cost
+  ≈$59–$67. Leaderboard reports the challenge closed.
+- **F1 — primitives already present**: `secp256k1 0.33.1` (`recovery`), `sha2`,
+  and `bitcoin::hashes::ripemd160` cover the whole verifier. Only the BIP-66 DER
+  check and a non-Python re-derivation were missing.
+- **F2 — QSB and BIP-110 are mutually exclusive (measured)**: the QSB reference
+  `scriptPubKey` is **8,703 bytes** (`pipeline/qsb_scriptpubkey.hex`), needs a
+  bare output because it exceeds the 520-byte P2SH redeem cap; our modelled
+  BIP-110 `max_script_pubkey_bytes` is **34**. A 256× shortfall no tuning closes.
+  Any QSB-dependent integration cannot survive BIP-110 activation as written.
+- **F3 — our default Bitcoin signing path is in QSB's blind spot**: QSB excludes
+  Taproot because the tweaked output key is stored unhashed. Our primary surface
+  is Taproot key-path (`TaprootManager::sign_taproot_v1`,
+  `UniversalChainSigner::sign_bitcoin_taproot`). Tracked as SEC-007 / AR-014.
+- **F4 — the migration window is a policy problem**: moving coins into QSB first
+  exposes the key. No TEE changes that; a fail-closed acknowledgement rule in the
+  value-bearing policy layer is the honest scope (SEC-007).
+- **F5 — adjacent, not adoptable**: QSB is BitVM-adjacent (hash-PoW vs SNARK
+  verification) and fits the existing boundary template.
+- **The "$3" figure is PQB, not QSB (added after first pass)**: Fireblocks
+  released **PQB** (Post-Quantum Bitcoin) on 2026-12-01 — MIT, clean-room
+  grinder, mainnet at block 975,813 (4,696-byte bare script) / 975,838 (spend).
+  Grinding ≈$3 (8 RTX 4090-hours) vs QSB's ≈$59–$67. PQB's `lottery` stage is
+  explicitly "the hash-to-DER puzzle", i.e. the **same gate** as QSB, so
+  `satisfies_hash_to_signature_puzzle` covers both. Security is **NIST Level 1**
+  — 128-bit classical, ~64-bit under Grover — the weakest of five tiers, chosen
+  as the cheapest config that clears the threshold. `SECURITY.md` declares it
+  unaudited research code "not intended to custody mainnet assets".
+- **F6 corrected**: the earlier "challenge closed + GPLv3" argument was wrong on
+  both counts — PQB is live and MIT, and its grinder has no VanitySearch
+  derivation. The real reason to reject GPU kernels is narrower and holds: a
+  CUDA kernel is not enclave code, cannot be attested, and does not belong in a
+  signing library.
+- **The space has three legs, not one (added after first pass)**: (1) protect a
+  new output — QSB/PQB; (2) rescue already-derived wallets — `roasbeef`'s
+  post-quantum BIP-86 recovery via a RISC Zero BIP-32→Taproot zk proof
+  (`roasbeef/bip32-pq-zkp`, bitcoin-dev 2026-04-08); (3) fix the protocol —
+  BIP-360/P2MR. Leg 2 matters to us more than QSB does, because we sign BIP-86
+  Taproot key-path by default and a PQ fork that disables ECDSA would freeze
+  exactly those wallets. Recorded as a second dimension of SEC-007 (do not
+  foreclose a future provenance proof); not implemented, not claimed.
+- **Process fix**: Session 88's failure was scope, not knowledge — one URL, no
+  source list. Added `docs/architecture/POST_QUANTUM_RESEARCH_WATCHLIST.md`
+  (tiered sources, a sweep procedure whose lateral-search step is mandatory, and
+  a trigger table mapping events to the decision they reopen).
+
+**Shipped**: `src/protocol/qsb.rs` — verification-only boundary (BIP-66 DER
+validity, hash-to-signature gate, `QsbValidityGate` separating protocol from
+benchmark gate, real `Q = u1·G + u2·R` recovery across both parities,
+`QsbScriptBudget::bip110_conflict`, advisory `BitcoinOutputClass::qsb_migration`,
+and `QsbManager` returning `ProtocolUnsupported` for grind/assemble/submit).
+13 unit tests. Capability record `bitcoin-qsb`: `api: yes`, `implementation:
+partial`, `integration: no`, `independentReview: not-evidenced`,
+`productionSupport: unsupported`.
+
+**Verification**: `cargo test --locked` 706 passed; `cargo test --locked
+--all-features` 747 passed / 1 ignored; `cargo clippy --all-targets
+--all-features -- -D warnings` clean; `cargo fmt` clean;
+`validate_capability_evidence.py` valid (71 capabilities, matrix current).
+
 ## Session 76 — Platform Architecture, Client Onboarding & Org-Wide Review (2026-09-15)
 
 Conducted end-to-end org-wide platform review, client purchasing & onboarding specification audit, and candidate scoring:

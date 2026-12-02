@@ -723,6 +723,56 @@
       "notes": "The feature is recorded as an API/implementation aid, not as a production release decision."
     },
     {
+      "id": "bitcoin-qsb",
+      "name": "Quantum-Safe Bitcoin verification boundary",
+      "family": "bitcoin",
+      "api": "yes",
+      "implementation": "partial",
+      "integration": "no",
+      "independentReview": "not-evidenced",
+      "productionSupport": "unsupported",
+      "evidenceRefs": [
+        "src/protocol/qsb.rs:1-360",
+        "docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md:1-332",
+        "src/protocol/control_model_adapter.rs:360-392",
+        "https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions",
+        "https://github.com/Layr-Labs/quantum-safe-bitcoin-challenge"
+      ],
+      "evidenceChain": [
+        {
+          "stage": "requirement",
+          "refs": [
+            "docs/architecture/QUANTUM_SAFE_BITCOIN_ALIGNMENT.md:1-332"
+          ]
+        },
+        {
+          "stage": "code",
+          "refs": [
+            "src/protocol/qsb.rs:1-360"
+          ]
+        },
+        {
+          "stage": "test",
+          "refs": [
+            "src/protocol/qsb.rs:359-593"
+          ]
+        },
+        {
+          "stage": "ci",
+          "refs": [
+            ".github/workflows/ci.yml:1-100"
+          ]
+        },
+        {
+          "stage": "artifact",
+          "refs": []
+        }
+      ],
+      "blockers": [],
+      "exclusion": "Verification-only. Grinding, script assembly, and miner-direct submission return ProtocolUnsupported. No QSB transaction has been constructed, signed, verified against a real mainnet spend, or submitted by this SDK, and no quantum-safety claim is made for any key the SDK manages.",
+      "notes": "Implements the hash-to-signature gate, BIP-66 DER validity, and independent ECDSA recovery re-derivation so a claimed hit can be checked in Rust rather than only in the public Python harness. Records the measured incompatibility between a QSB bare scriptPubKey (8703 bytes in the reference construction) and the modelled BIP-110 scriptPubKey cap (34 bytes), and an advisory output-class classification. QSB is a last-resort single-transaction fallback, not a network upgrade; a protocol-level soft fork (BIP-360) remains the intended answer."
+    },
+    {
       "id": "ethereum",
       "name": "Ethereum address and signed-message handling",
       "family": "chains",
