@@ -56,6 +56,8 @@ pub enum UnsupportedProtocol {
     Ark,
     #[error("BitVM2")]
     BitVm2,
+    #[error("Quantum-Safe Bitcoin")]
+    Qsb,
 }
 
 #[derive(
@@ -98,6 +100,12 @@ pub enum UnsupportedOperation {
     ChallengeStatus,
     #[error("challenge-window evaluation")]
     ChallengeWindow,
+    #[error("candidate grinding")]
+    CandidateGrinding,
+    #[error("transaction assembly")]
+    TransactionAssembly,
+    #[error("miner-direct submission")]
+    MinerDirectSubmission,
 }
 
 #[derive(
