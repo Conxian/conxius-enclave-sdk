@@ -13,6 +13,12 @@
 - **Scope-covered (always)**: Every issue discovered during a session is automatically in-scope and must be *resolved or formally tracked in-repo* — never merely reported and left open. Prefer fixing/documenting in `DEBT_INVENTORY.md`, `ISSUES_INDEX.md`, or `docs/architecture/` over deferring.
 - **Code-scanning false positives**: CodeQL `hard-coded cryptographic value` and `cleartext logging` findings are expected false positives in this crypto SDK (test vectors, synthetic replay-nonce fixtures, `#[derive(Debug)]` on public cert chains). Dismiss as `false positive`; do **not** rewrite test vectors to satisfy a scanner. Recurrence is suppressed by `.github/codeql/codeql-config.yml` (`paths-ignore: tests/**`).
 
+## Session Continuity — where memory belongs
+- **The durable record is `Conxian/.github-private` → `memory/AGENT_MEMORY.md`** (canonical, shared, versioned). Read it before a session; write anything worth keeping there **in the same session**.
+- **Workspace `.openhands/memory/` is a cache, not the record** (it is gitignored here, so it has no history and is lost when the sandbox is recycled). Anything only in the cache is one reset away from gone.
+- **Rules from that file**: never delete (supersede with a date); never prune because a line looks stale; date and cite every measurement; mark recollection as `recollection`. A 2026-11-28 summary of that index destroyed 59 KB of unrecoverable context — do not repeat it.
+- **A bare sandbox is not a blocker.** Install what the scope needs — Rust 1.100.0, the apt set the workspaces require, and Node 26. The exact commands and measured build times are in `AGENT_MEMORY.md` under "Toolchain bootstrap".
+
 ## Coding Standards
 - Rust 2021 edition, MSRV 1.100.0. `cargo clippy --all-targets --all-features -- -D warnings` before every push.
 - No `unsafe` without documented justification. No hardcoded secrets (use `secrets.template`).

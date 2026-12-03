@@ -5,9 +5,16 @@ repositories, as tracked in the G6 gap (`.github-private` capability audit §5).
 
 ## 1. Distinction
 
+> **Ownership (resolved 2026-12-03).** This document previously attributed `SettlementRail`
+> to `conxian_market`. That was wrong. `conxian_market/src/core_types.ts` states in its own
+> header: *"Canonical source of truth: lib-conxian-core/src/ (Rust)"* — the TypeScript enum is a
+> mirror. **Canon is `lib-conxian-core/src/fee.rs`**, and
+> `lib-conxian-core/docs/RAIL_ONTOLOGY.md` remains the authoritative rail document. This file is
+> authoritative only for the **bridge** half, which is this repository's own domain.
+
 | Term | Definition | Owner |
 |------|-----------|-------|
-| **Settlement rail** | A single-chain value-settlement surface: how value is *settled* (finalized) on one network. | `conxian_market` `SettlementRail` |
+| **Settlement rail** | A single-chain value-settlement surface: how value is *settled* (finalized) on one network. | **`lib-conxian-core`** `src/fee.rs` (`conxian_market` mirrors it) |
 | **Bridge / messaging system** | A cross-chain value/message transfer protocol: how value or messages *move between* networks. | `conxius-enclave-sdk` `protocol::bridges` |
 
 The two concepts are orthogonal: a settlement can be denominated on a rail
@@ -15,7 +22,7 @@ The two concepts are orthogonal: a settlement can be denominated on a rail
 
 ## 2. Inventory
 
-### 2.1 `conxian_market` — `SettlementRail` (`src/core_types.ts`)
+### 2.1 `SettlementRail` — canon in `lib-conxian-core/src/fee.rs`, mirrored in `conxian_market/src/core_types.ts`
 
 | Enum member | Wire value |
 |-------------|-----------|
