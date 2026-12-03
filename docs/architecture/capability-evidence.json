@@ -754,7 +754,7 @@
         {
           "stage": "test",
           "refs": [
-            "src/protocol/qsb.rs:359-593"
+            "src/protocol/qsb.rs:362-597"
           ]
         },
         {
@@ -769,7 +769,7 @@
         }
       ],
       "blockers": [],
-      "exclusion": "Verification-only. Grinding, script assembly, and miner-direct submission return ProtocolUnsupported. No QSB transaction has been constructed, signed, verified against a real mainnet spend, or submitted by this SDK, and no quantum-safety claim is made for any key the SDK manages.",
+      "exclusion": "Verification-only. Grinding, script assembly, and miner-direct submission return ProtocolUnsupported. No QSB transaction has been constructed, signed, verified against a real mainnet spend, or submitted by this SDK, and no quantum-safety claim is made for any key the SDK manages. Only the shared hash-to-DER `lottery` stage is covered; PQB's `signature` and `timeline` stages are not (#892).",
       "notes": "Implements the hash-to-signature gate, BIP-66 DER validity, and independent ECDSA recovery re-derivation so a claimed hit can be checked in Rust rather than only in the public Python harness. Records the measured incompatibility between a QSB bare scriptPubKey (8703 bytes in the reference construction) and the modelled BIP-110 scriptPubKey cap (34 bytes), and an advisory output-class classification. QSB is a last-resort single-transaction fallback, not a network upgrade; a protocol-level soft fork (BIP-360) remains the intended answer."
     },
     {

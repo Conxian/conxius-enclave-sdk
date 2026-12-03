@@ -2,18 +2,51 @@
 
 To ensure the integrity of the production codebase, all core Conxian repositories must adhere to the following branch protection and required-check baseline.
 
+## 0. Enforcement state — read this before relying on any rule below
+
+The sections below state the **intended** baseline. It is not fully enforced today.
+Measured 2026-12-02 via `GET /repos/Conxian/conxius-enclave-sdk/rules/branches/{branch}`:
+
+| Trunk | `required_status_checks` | `required_approving_review_count` | `require_code_owner_review` |
+| --- | --- | --- | --- |
+| `main` | **yes** | 1 | **yes** |
+| `staged` | **no** | 0 | **no** |
+| `dev` | **no** | 0 | **no** |
+
+Consequences on `dev` and `staged`:
+
+- A pull request can merge while CI is pending or failing. Nothing gates on the checks in §3.
+- `CODEOWNERS` is advisory. Its `*` fallback nominally requires owner review for every file,
+  and none of it is enforced below `main`. Owner-gated files (`AGENTS.md`, `CHANGELOG.md`,
+  `src/enclave/**`, `.github/workflows/**`) can be changed without owner review.
+- "Required checks still enforced" is **not** a property of these trunks, so any automation
+  that relies on it (admin-merge, auto-merge) is only as safe as its own pre-merge verification.
+
+`main` is fully gated, so a bad change is still stopped at the `staged` → `main` promotion.
+This is an early-warning and defence-in-depth gap, not an open path to production.
+
+Tracked as `CI-005` in [`DEBT_INVENTORY.md`](../DEBT_INVENTORY.md) and
+[#896](https://github.com/Conxian/conxius-enclave-sdk/issues/896). Closing it requires a
+ruleset change, which needs owner action.
+
 ## 1. Protected Branches
 - **Branch**: `main`.
 - **Standard**: Strictly for mainnet-ready, production code.
 - **Rule**: Direct commits are prohibited. All changes must arrive via Pull Request.
+- **Ladder**: forward delivery is `dev → staged → main`. `dev` and `staged` are protected
+  against deletion and force-push, and require a PR, but do not enforce §2 or §3 (see §0).
 
 ## 2. Pull Request Requirements
-- **Mandatory Review**: At least one approval from a designated owner (see `CODEOWNERS`) is required.
+- **Mandatory Review**: On `main`, at least one approval from a designated owner (see `CODEOWNERS`)
+  is required. `dev` and `staged` currently require zero approvals (see §0).
 - **Review Scope**: Focus on security boundaries, Zero Secret Egress compliance, and No-Panic standards.
 - **Merge Method**: Squash merge is preferred to maintain a clean, linear history.
+  Note: squash merge is currently **disabled** in this repository's settings
+  (`allow_squash_merge=false`), so merge commits and rebase are the available methods.
 
 ## 3. Required CI Checks
-The following checks must pass before a Pull Request can be merged:
+On `main`, the following checks must pass before a Pull Request can be merged. On `dev` and
+`staged` they run but do not gate the merge (see §0).
 - **Rust Tests** (`Rust Tests`): `cargo test` must pass all units and integration tests.
 - **Linting** (`Linting`): `cargo fmt --check` and `cargo clippy -- -D warnings` must pass.
 - **Hygiene** (`Repository Hygiene`): No testnet principals (`ST...`), forbidden extensions (`.key`, `.pem`), or sensitive files (`.env`) permitted in production paths.

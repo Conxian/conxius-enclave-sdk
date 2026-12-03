@@ -2,8 +2,8 @@
 
 > Snapshot generated from the GitHub API at `2026-11-21T14:30:00Z`.
 >
-> **Partial sync (2026-12-02)**: issues #889–#892 were added by hand, with local
-> mirrors in `issues/0889.md`–`0892.md`. The rest of this file is unchanged from
+> **Partial sync (2026-12-02)**: issues #889–#892 and #896 were added by hand, with
+> local mirrors in `issues/0889.md`–`0892.md` and `issues/0896.md`. The rest of this file is unchanged from
 > the 2026-11-21 snapshot and is stale — GitHub reports 62 issues (13 open) and
 > 826 PRs, against 41/288 mirrored locally. Run `scripts/sync_issues.sh` for a
 > full refresh rather than trusting the counts below.
@@ -12,8 +12,8 @@
 
 ## Summary
 
-- **Total Issues**: 62
-- **Open Issues**: 13
+- **Total Issues**: 63
+- **Open Issues**: 14
 - **Closed Issues**: 49
 
 ## Open Issues
@@ -68,6 +68,10 @@
 
 - [ ] [**#892**](https://github.com/Conxian/conxius-enclave-sdk/issues/892): [P3] Extend the QSB verifier to cover PQB `signature` and `timeline` stages
   - Labels: bitcoin, cryptography, research, type:change, priority:P3, state:intake
+  - Assigned: unassigned
+
+- [ ] [**#896**](https://github.com/Conxian/conxius-enclave-sdk/issues/896): [P2] `dev` and `staged` have no required status checks: documented CI gate is not enforced below `main`
+  - Labels: ci-cd, github_actions, type:risk, priority:P2, state:intake, evidence:required
   - Assigned: unassigned
 
 ## Recently Closed Issues
