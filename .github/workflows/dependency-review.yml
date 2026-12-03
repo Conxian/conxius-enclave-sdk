@@ -9,7 +9,9 @@ permissions:
 
 jobs:
   dependency-review:
-    name: Dependency Review
+    # No `name:` on purpose. The required status check on `main` is the bare job id
+    # `dependency-review`; naming the job renames the context and a promotion into
+    # `main` would wait forever for a check that never reports.
     runs-on: ubuntu-latest
     steps:
       # Single definition of the estate policy: fail on high severity and deny
