@@ -51,6 +51,7 @@ pub enum RailTrustTier {
     T3,
     /// T4: External & Permissionless (e.g., Wormhole, Uniswap, Changelly)
     T4,
+    T5,
 }
 
 /// Canonical operation-context domain for typed settlement authorization.
