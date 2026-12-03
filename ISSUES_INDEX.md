@@ -70,7 +70,7 @@
   - Labels: bitcoin, cryptography, research, type:change, priority:P3, state:intake
   - Assigned: unassigned
 
-- [ ] [**#896**](https://github.com/Conxian/conxius-enclave-sdk/issues/896): [P2] `dev` and `staged` have no required status checks: documented CI gate is not enforced below `main`
+- [ ] [**#896**](https://github.com/Conxian/conxius-enclave-sdk/issues/896): [P2] Governance gate gap: one required check added on dev; full set, CODEOWNERS and admin bypass remain
   - Labels: ci-cd, github_actions, type:risk, priority:P2, state:intake, evidence:required
   - Assigned: unassigned
 
