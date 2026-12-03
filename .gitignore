@@ -30,7 +30,13 @@ build/
 .cursor/
 .github/skills/
 .agent/
-.openhands/
+# Agent memory: the harness injects .openhands/memory/MEMORY.md at session start,
+# so that one file is COMMITTED as a pointer to the canonical record. Everything
+# else under .openhands/ stays a throwaway cache.
+.openhands/*
+!.openhands/memory/
+.openhands/memory/*
+!.openhands/memory/MEMORY.md
 .gemini/
 .codex/
 .crush/
