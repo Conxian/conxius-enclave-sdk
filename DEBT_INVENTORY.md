@@ -437,3 +437,4 @@ This section records unadopted research candidates for existing debt. It does no
 | BitVM watchtower backlog | Maintained operator/watchtower implementations | Bitcoin-rooted compatibility, deterministic challenge behavior, fee and liveness bounds, custody/authorization model, failure recovery, and accountable acceptance |
 
 Candidate names are not approved systems or substitutes for existing controls. This register does not authorize a custom consensus layer, native token, staking/restaking, yield product, RWA route, pricing, custody, treasury action, or value-bearing deployment.
+
