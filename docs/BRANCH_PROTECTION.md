@@ -7,16 +7,38 @@
 
 ## Overview
 
-This document defines the strict branch protection rules enforced across all branches in the Conxius Enclave SDK repository.
+This document defines the intended branch protection rules for the Conxius Enclave SDK repository,
+and records where enforcement currently falls short of them. See "Enforcement State" below before
+relying on any rule in this document.
 
 ## Protected Branches
 
-| Branch | Protection Level | Required Checks |
-|--------|-----------------|-----------------|
-| `main` | **STRICT** | All CI Strict checks |
-| `master` | **STRICT** | All CI Strict checks |
-| `release/*` | **STRICT** | Release Strict checks only |
-| Feature branches | Standard | CI checks required |
+| Branch | Protection Level | Required Checks | Enforced today |
+|--------|-----------------|-----------------|----------------|
+| `main` | **STRICT** | All CI Strict checks | ✅ checks + 1 review + CODEOWNERS |
+| `master` | **STRICT** | All CI Strict checks | n/a — branch does not exist |
+| `release/*` | **STRICT** | Release Strict checks only | n/a — no such branches |
+| `staged` | **STRICT** (intended) | All CI Strict checks | ⚠️ PR only; **no** checks, **no** reviews, **no** CODEOWNERS |
+| `dev` | **STRICT** (intended) | All CI Strict checks | ⚠️ PR only; **no** checks, **no** reviews, **no** CODEOWNERS |
+| Feature branches | Standard | CI checks required | ⚠️ advisory |
+
+### Enforcement State (measured 2026-12-02)
+
+`GET /repos/Conxian/conxius-enclave-sdk/rules/branches/{branch}` returns:
+
+| Trunk | Rule types | `required_status_checks` | Approvals | `require_code_owner_review` |
+| --- | --- | --- | --- | --- |
+| `main` | deletion, non_fast_forward, **required_status_checks**, pull_request | yes | 1 | yes |
+| `staged` | deletion, non_fast_forward, pull_request | **no** | 0 | **no** |
+| `dev` | deletion, non_fast_forward, pull_request | **no** | 0 | **no** |
+
+Observed instance: PR #893 merged into `dev` at `2026-12-02T15:45:45Z` while `Linting`,
+`Rust Tests`, and `WASM Build` were still pending. The post-merge run passed every check, so
+no harm resulted — but the merge was not gated on that outcome.
+
+Tracked as `CI-005` in [`DEBT_INVENTORY.md`](../DEBT_INVENTORY.md) and
+[#896](https://github.com/Conxian/conxius-enclave-sdk/issues/896). Closing the gap requires a
+ruleset change, which is an owner action.
 
 ---
 
@@ -48,6 +70,9 @@ The GitHub Release creator depends on `Publish + Registry Verification`; it cann
 ---
 
 ## Enforcement Rules
+
+> The items below are enforced **on `main` only**. On `dev` and `staged` they are advisory;
+> see "Enforcement State" above.
 
 ### ✅ Enforced
 
