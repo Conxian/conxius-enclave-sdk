@@ -42,8 +42,7 @@ jobs:
       - name: Checkout governance repo (estate ontology)
         uses: actions/checkout@v4
         with:
-          repository: Conxian/.github-private
-          token: ${{ secrets.ORG_RECONCILE_PAT }}
+          repository: Conxian/.github
           path: gov
           fetch-depth: 1
 
@@ -62,8 +61,8 @@ jobs:
         if: failure()
         run: |
           echo "::error::A bound enum in this repository no longer matches the estate ontology."
-          echo "The ontology lives at Conxian/.github-private/ontology/conxian_ontology.json."
-          echo "If you intentionally added or removed a variant, update the ontology in the same change:"
+          echo "The ontology lives at Conxian/.github/ontology/conxian_ontology.json."
+          echo "If you intentionally added or removed a variant, update the ontology in Conxian/.github:"
           echo "  - edit ontology/conxian_ontology.json"
           echo "  - run: python3 scripts/ontology/ontology_tool.py emit --out-dir ontology/generated"
           echo "  - commit the regenerated artefacts"
