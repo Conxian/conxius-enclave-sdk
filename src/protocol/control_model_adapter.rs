@@ -187,7 +187,7 @@ impl CoreChain {
             Self::Flashnet => CoreChainFamily::Hybrid,
             Self::InternetComputer => CoreChainFamily::Hybrid,
             Self::Rgb => CoreChainFamily::Csv,
-            Self::Starknet => CoreChainFamily::AltRollup,
+            Self::Starknet => CoreChainFamily::ZkRollup,
             // ── Cross-ecosystem ──
             Self::Ethereum | Self::Base | Self::Arbitrum | Self::Optimism | Self::Polygon => {
                 CoreChainFamily::Evm
@@ -222,9 +222,12 @@ pub enum CoreChainFamily {
     Anchor,
     /// Bitcoin rollups (Citrea, Alpen, Alkanes).
     Rollup,
-    /// Alternative rollup designs (BOB, Merlin, Bsquared, Hemi, Corn, Rollux, Starknet).
+    /// Alternative EVM rollup designs (BOB, Merlin, Bsquared, Hemi, Corn, Rollux).
     #[serde(rename = "alt_rollup")]
     AltRollup,
+    /// Validity rollups with a non-EVM VM and a STARK proof model (Starknet/Cairo).
+    #[serde(rename = "zk_rollup")]
+    ZkRollup,
     /// Alternative Layer-1 chains with Bitcoin bridging (BEVM, GOAT).
     #[serde(rename = "alt_layer1")]
     AltLayer1,
@@ -552,6 +555,7 @@ mod tests {
             (CoreChainFamily::Anchor, "anchor"),
             (CoreChainFamily::Rollup, "rollup"),
             (CoreChainFamily::AltRollup, "alt_rollup"),
+            (CoreChainFamily::ZkRollup, "zk_rollup"),
             (CoreChainFamily::AltLayer1, "alt_layer1"),
             (CoreChainFamily::Csv, "csv"),
             (CoreChainFamily::Evm, "evm"),
@@ -732,7 +736,7 @@ mod tests {
             (
                 Chain::STARKNET,
                 CoreChain::Starknet,
-                CoreChainFamily::AltRollup,
+                CoreChainFamily::ZkRollup,
             ),
             // ── Cross-ecosystem ──
             (Chain::ETHEREUM, CoreChain::Ethereum, CoreChainFamily::Evm),
