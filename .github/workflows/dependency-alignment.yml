@@ -1,0 +1,15 @@
+name: Dependency Alignment
+
+on:
+  pull_request:
+    branches: [main, staged, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-alignment:
+    uses: Conxian/.github/.github/workflows/dependency-alignment.yml@af917634c17370e6e35ecbe467e685b063c2cca0
+    with:
+      baseline: scripts/dependency_alignment_baseline.json
