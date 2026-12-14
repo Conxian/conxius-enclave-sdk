@@ -90,6 +90,15 @@
       "reason": "transitive duplicate; parent crates pin different majors",
       "removal": "remove when parent crates converge on the default"
     },
+    "blake2": {
+      "allowed": [
+        "0.10.6",
+        "0.11.0"
+      ],
+      "default": "0.11.0",
+      "reason": "transitive duplicate: argon2 0.6.0 (via crypto-glue 0.2.3, pulled in for the rsa 0.10.0 security bump) uses blake2 0.11 while bitcoin keeps blake2 0.10",
+      "removal": "remove when bitcoin moves blake2 to 0.11 or crypto-glue/argon2 no longer needs blake2"
+    },
     "block-buffer": {
       "allowed": [
         "0.10.4",
@@ -128,9 +137,9 @@
     "crypto-bigint": {
       "allowed": [
         "0.5.5",
-        "0.7.10"
+        "0.7.12"
       ],
-      "default": "0.7.10",
+      "default": "0.7.12",
       "reason": "transitive duplicate; parent crates pin different majors",
       "removal": "remove when parent crates converge on the default"
     },
