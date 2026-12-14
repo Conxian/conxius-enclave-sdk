@@ -36,7 +36,14 @@ jobs:
           tool: wasm-pack@0.15.0
 
       - name: Install pinned Chromium runtime
-        run: npx --yes playwright@1.61.1 install --with-deps chromium
+        # Download the pinned browser only. `--with-deps` shells out to apt to
+        # install system libraries, but the ubuntu-24.04 runner image already
+        # provides them, and the apt/dpkg upgrade path can hit a corrupted dpkg
+        # database on a bad runner (transient "Input/output error" -> exit 100,
+        # as in run 49167674638). Keeping apt out of this step removes that
+        # failure mode; a genuinely missing library then surfaces as a clear
+        # browser-launch error in the harness step instead.
+        run: npx --yes playwright@1.61.1 install chromium
 
       - name: Build and execute runtime harnesses
         run: ./scripts/run_wasm_runtime_evidence.sh "${RUNNER_TEMP}/wasm-runtime-evidence"
