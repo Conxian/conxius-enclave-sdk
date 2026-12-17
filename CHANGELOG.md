@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-17
+
 ### Added
 - **Quantum-Safe Bitcoin verification boundary** (`src/protocol/qsb.rs`, Issue #889 / #892): `is_der_encoded_signature` implements BIP-66 structural validity for a signature carrying a trailing sighash byte; `satisfies_hash_to_signature_puzzle` is the hash-to-DER gate shared by QSB and Fireblocks' PQB; `QsbRecoveryProblem` performs real `Q = u1·G + u2·R` recovery across both parities and re-derives a claimed hit, so a result can be checked in Rust rather than only in the public Python harness. `QsbManager` returns `ProtocolUnsupported` for candidate grinding, transaction assembly, and miner-direct submission. Verification-only: no key this SDK manages is claimed quantum-safe.
 - **`QsbScriptBudget::bip110_conflict`** measures a QSB/PQB script against the modelled BIP-110 limits. The reference constructions are 8,703 B (QSB, as measured) and 4,696 B (PQB, mainnet block 975,813) against a 34-byte `scriptPubKey` cap, so this family cannot satisfy BIP-110 at any figure.
