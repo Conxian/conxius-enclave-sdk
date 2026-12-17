@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-17
+
+### Fixed
+- Republished after `v2.2.0` became unusable: a published immutable release for that tag was
+  deleted, and GitHub refuses to reuse the tag name ("tag_name was used by an immutable release").
+  No library code changed.
+
 ## [2.2.0] - 2026-12-17
 
 ### Added
