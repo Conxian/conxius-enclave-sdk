@@ -10,6 +10,6 @@ permissions:
 
 jobs:
   dependency-alignment:
-    uses: Conxian/.github/.github/workflows/dependency-alignment.yml@5f530177278e73d3872c8887725b0089b35ed589
+    uses: Conxian/.github/.github/workflows/dependency-alignment.yml@6ed09e452f9a1df50369eb4aae50fccc56f32798
     with:
       baseline: scripts/dependency_alignment_baseline.json

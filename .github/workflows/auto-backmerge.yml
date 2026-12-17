@@ -18,6 +18,6 @@ permissions:
 
 jobs:
   backmerge:
-    uses: Conxian/.github/.github/workflows/auto-backmerge.yml@5f530177278e73d3872c8887725b0089b35ed589 # reusable Auto-Backmerge
+    uses: Conxian/.github/.github/workflows/auto-backmerge.yml@6ed09e452f9a1df50369eb4aae50fccc56f32798 # reusable Auto-Backmerge
     secrets:
       ORG_RECONCILE_PAT: ${{ secrets.ORG_RECONCILE_PAT }}
