@@ -26,7 +26,7 @@ The `2.1.0` release adds the [`licensing`](https://docs.rs/conxius-enclave-sdk/l
 ```bash
 # Pin the latest published release.
 [dependencies]
-conxius-enclave-sdk = { git = "https://github.com/Conxian/conxius-enclave-sdk", tag = "v2.2.0" }
+conxius-enclave-sdk = { git = "https://github.com/Conxian/conxius-enclave-sdk", tag = "v2.2.1" }
 ```
 
 ## Purpose
