@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   release-please:
-    uses: Conxian/.github/.github/workflows/release-please.yml@1f33acb7e65b5146c3e89e808412680f2ffdb303
+    uses: Conxian/.github/.github/workflows/release-please.yml@825e32369bd3801424fc0d53c1eaff7c25ab74cc
     with:
       release_type: rust
       config_file: release-please-config.json

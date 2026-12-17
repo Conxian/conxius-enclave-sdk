@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   lint:
-    uses: Conxian/.github/.github/workflows/commitlint.yml@1f33acb7e65b5146c3e89e808412680f2ffdb303
+    uses: Conxian/.github/.github/workflows/commitlint.yml@825e32369bd3801424fc0d53c1eaff7c25ab74cc
     with:
       # Squash merges carry the pull request title into main, and that title is
       # what release-please reads to decide the next version.
