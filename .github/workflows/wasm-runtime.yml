@@ -47,7 +47,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install pinned wasm-pack
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: wasm-pack@0.15.0
 
