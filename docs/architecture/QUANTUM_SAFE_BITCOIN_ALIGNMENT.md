@@ -172,7 +172,11 @@ hit. Both are now in `src/protocol/qsb.rs` with no new crates.
 This matters beyond QSB: a verifier that lives only in a challenge harness's
 Python cannot be called from a wallet, a gateway, or a Rust service.
 
-### F2 — This family and BIP-110 are mutually exclusive, and we can now prove it
+### F2 — This family and BIP-110 were mutually exclusive (moot: BIP-110 is `Closed`)
+
+> **Correction (2026-12-20):** BIP-110 is `Closed` and was never activated, so this conflict
+> does not constrain the design. The measurement is retained as the reason we do not need to
+> model reduced-data limits at all. `CoreBip110Limits` and `bip110_conflict` were deleted.
 
 Measured, not asserted:
 
@@ -181,7 +185,7 @@ Measured, not asserted:
 | QSB reference `scriptPubKey` | **8,703 bytes** | `pipeline/qsb_scriptpubkey.hex` in the reference repo |
 | QSB script size as quoted by PQB | 9,923 bytes | PQB whitepaper comparison |
 | PQB `scriptPubKey` | **4,696 bytes** | mainnet lock, block 975,813 |
-| BIP-110 `max_script_pubkey_bytes` | **34** | `CoreBip110Limits::canonical()` |
+| BIP-110 `max_script_pubkey_bytes` | **34** | BIP-110 text (proposal now `Closed`) |
 | P2SH redeem-script cap | 520 | Consensus |
 
 Both constructions need a multi-kilobyte **bare** output because the script
@@ -198,12 +202,13 @@ over the cap — but the exact number should not be quoted without saying which
 configuration it came from.
 
 These are quantum-era proposals pulling in opposite directions on on-chain data
-allowance. The SDK models BIP-110 executably behind `bip110_compliant`, so the
-conflict is a computed result (`QsbScriptBudget::bip110_conflict`), not a claim.
+allowance. The SDK modelled BIP-110 executably until 2026-12-20, when support was removed as the
+proposal is `Closed`; the numbers below are retained arithmetic, not a live API.
 
-**Consequence for us**: any integration in this family cannot survive BIP-110
-activation as written. It must stay verification-only and must never become a
-load-bearing part of a settlement path.
+**Consequence for us**: with BIP-110 `Closed`, the incompatibility is moot, but the size
+constraint stands on its own — a multi-kilobyte bare output is a policy outlier regardless of
+which soft fork is fashionable. Keep this family verification-only and never load-bearing in a
+settlement path.
 
 ### F3 — Our default Bitcoin signing surface is in QSB's blind spot
 
@@ -282,7 +287,7 @@ verification is the part that has to be right.
 | `leading_zero_bits` | The benchmark's surrogate metric, named as such |
 | `QsbValidityGate` | Separates the protocol gate from the benchmark gate |
 | `QsbRecoveryProblem::recover` / `evaluate` | Real `Q = u1·G + u2·R` recovery, both parities, fail-closed |
-| `QsbScriptBudget::bip110_conflict` | The F2 measurement, computed against `CoreBip110Limits` |
+| `QsbScriptBudget::bip110_conflict` (removed 2026-12-20) | The F2 measurement, formerly computed against `CoreBip110Limits` |
 | `BitcoinOutputClass::qsb_migration` | The F3 advisory classification |
 | `QsbManager` | Grinding, assembly, and miner submission return `ProtocolUnsupported` |
 
@@ -304,7 +309,7 @@ uniqueness, sighash binding, DER rejection cases, and the BIP-110 conflict.
 | Action | State |
 | --- | --- |
 | QSB verification boundary in Rust | **Done** — `src/protocol/qsb.rs` |
-| Measure the BIP-110 conflict instead of asserting it | **Done** — `QsbScriptBudget::bip110_conflict` |
+| Measure the BIP-110 conflict instead of asserting it | **Withdrawn** — measured, then removed with BIP-110 support |
 | Classify output classes by QSB migration class | **Done** — advisory |
 | Reconcile the 8,703 vs 9,923 QSB script-size discrepancy | **Tracked** — AR-015 |
 | Standing research watchlist so sweeps start from a list | **Done** — `POST_QUANTUM_RESEARCH_WATCHLIST.md` |

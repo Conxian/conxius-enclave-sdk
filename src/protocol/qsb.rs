@@ -27,7 +27,6 @@
 //! - [PQB, which reuses the same hash-to-DER `lottery` stage](https://github.com/fireblocks-labs/pqb)
 //! - [BIP-66 strict DER](https://github.com/bitcoin/bips/blob/master/bip-0066.mediawiki)
 
-use crate::protocol::control_model_adapter::CoreBip110Limits;
 use crate::{
     protocol_unsupported, ConclaveError, ConclaveResult, UnsupportedOperation, UnsupportedProtocol,
 };
@@ -261,29 +260,6 @@ impl QsbScriptBudget {
         self.script_bytes > Self::P2SH_REDEEM_SCRIPT_LIMIT
     }
 
-    /// Reports the collision between QSB's on-chain data requirement and the
-    /// BIP-110 reduced-data limits this SDK models.
-    ///
-    /// QSB needs a multi-kilobyte bare `scriptPubKey`; BIP-110 caps a non-
-    /// `OP_RETURN` `scriptPubKey` at 34 bytes. The two proposals cannot both be
-    /// satisfied, which is why a QSB integration cannot survive BIP-110
-    /// activation as written.
-    pub fn bip110_conflict(&self) -> QsbBip110Conflict {
-        let limits = CoreBip110Limits::canonical();
-        QsbBip110Conflict {
-            script_bytes: self.script_bytes,
-            bip110_max_script_pubkey_bytes: limits.max_script_pubkey_bytes,
-            compatible: self.script_bytes <= limits.max_script_pubkey_bytes,
-        }
-    }
-}
-
-/// The measured outcome of comparing a QSB script against BIP-110 limits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QsbBip110Conflict {
-    pub script_bytes: usize,
-    pub bip110_max_script_pubkey_bytes: usize,
-    pub compatible: bool,
 }
 
 /// Bitcoin output classes, grouped by what a discrete-log break would expose.
@@ -523,22 +499,6 @@ mod tests {
         assert!(budget.within_script_limit());
         assert!(budget.within_opcode_limit());
         assert!(budget.requires_bare_output());
-    }
-
-    #[test]
-    fn reference_construction_cannot_satisfy_bip110() {
-        let conflict = QsbScriptBudget {
-            script_bytes: QsbScriptBudget::REFERENCE_SCRIPT_BYTES,
-            non_push_opcodes: 0,
-        }
-        .bip110_conflict();
-
-        assert_eq!(
-            conflict.bip110_max_script_pubkey_bytes,
-            CoreBip110Limits::canonical().max_script_pubkey_bytes
-        );
-        assert!(!conflict.compatible);
-        assert!(conflict.script_bytes > conflict.bip110_max_script_pubkey_bytes);
     }
 
     #[test]

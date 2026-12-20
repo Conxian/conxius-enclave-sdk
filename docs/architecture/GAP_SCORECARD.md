@@ -131,9 +131,9 @@ deployment → exact artifact/review → scoped support decision**.
 
 ## Technical Resolutions (v2.0.13)
 
-### 1. BIP-110: Compliance & Alignment (Issue #179)
-- **Resolution**: Fully implemented the `bip110_compliant` feature flag, integrated BIP-110 validation rules into the BIP-322 construct-to-sign flow, hardened serialization with standard compact size (VarInt) encoding to prevent raw truncation hazards, and added compliance tests verifying Ark/BitVM2 commitment segmentation.
-- **Status**: API/structural implementation recorded (v2.0.13); canonical Bitcoin verification, integration, review, and artifact evidence remain open in #196 and #202.
+### 1. BIP-110: Compliance & Alignment (Issue #179) — withdrawn
+- **Resolution**: Withdrawn on 2026-12-20. BIP-110 is `Closed` in the BIPs registry and was never activated; the feature flag, the signing enforcer, the validator and the adapter DTOs were deleted rather than kept as dead configuration. Enforcing a closed proposal's limits before signing would have refused transactions mainnet accepts.
+- **Status**: Removed. Not a capability, so no evidence axis applies.
 
 ## Technical Resolutions (v2.0.12)
 

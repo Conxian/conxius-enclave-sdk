@@ -668,61 +668,6 @@
       "notes": "Native P2WPKH and native P2TR key-path Simple signatures have cryptographic verification with typed network-aware outcomes and official BIP-322 basic/generated vectors. P2WSH and Taproot script-path/annex paths return explicit inconclusive outcomes, while Full and Proof-of-Funds payloads return dedicated typed unsupported errors. Construction helpers and BIP-110 checks do not expand this verification boundary."
     },
     {
-      "id": "bitcoin-bip110",
-      "name": "BIP-110 reduced-data compliance",
-      "family": "bitcoin",
-      "api": "yes",
-      "implementation": "partial",
-      "integration": "no",
-      "independentReview": "not-evidenced",
-      "productionSupport": "conditional",
-      "evidenceRefs": [
-        "src/protocol/bip110.rs:1-240",
-        "src/protocol/bip322.rs:1-222",
-        "docs/architecture/GAP_SCORECARD.md:1-80",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/179"
-      ],
-      "evidenceChain": [
-        {
-          "stage": "requirement",
-          "refs": [
-            "docs/architecture/GAP_SCORECARD.md:1-80",
-            "https://github.com/Conxian/conxius-enclave-sdk/issues/179"
-          ]
-        },
-        {
-          "stage": "code",
-          "refs": [
-            "src/protocol/bip110.rs:1-240",
-            "src/protocol/bip322.rs:1-222"
-          ]
-        },
-        {
-          "stage": "test",
-          "refs": [
-            "src/protocol/bip110.rs:1-240"
-          ]
-        },
-        {
-          "stage": "ci",
-          "refs": [
-            ".github/workflows/ci.yml:1-100"
-          ]
-        },
-        {
-          "stage": "artifact",
-          "refs": []
-        }
-      ],
-      "blockers": [
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/179",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/196",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
-      ],
-      "exclusion": "Local compliance and chunking tests do not prove complete canonical Bitcoin signing or release support.",
-      "notes": "The feature is recorded as an API/implementation aid, not as a production release decision."
-    },
-    {
       "id": "bitcoin-qsb",
       "name": "Quantum-Safe Bitcoin verification boundary",
       "family": "bitcoin",

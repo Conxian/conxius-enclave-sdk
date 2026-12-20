@@ -14,7 +14,6 @@ default = []
 # development boundary and are never the default release surface.
 development-simulators = []
 mock-cloud-enclave = ["development-simulators"]
-bip110_compliant = []
 # PKCS#11 HSM/TPM integration via rust-cryptoki.
 # Gate value-bearing PKCS#11 operations. Without this feature,
 # Pkcs11Verifier methods return ProtocolUnsupported.

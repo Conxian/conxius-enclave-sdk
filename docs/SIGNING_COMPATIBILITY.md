@@ -70,7 +70,6 @@ into a qualified runtime, independently reviewed, or production-supported.
 | `webauthn` | Off | WebAuthn/FIDO2 attestation |
 | `groth16` | Off | Groth16/BitVM2 SNARK verification |
 | `fedimint-crypto` | Off | Fedimint e-cash blinding / DLEQ |
-| `bip110_compliant` | Off | BIP-110 reduced-data validation |
 
 `musig2` (BIP-327) is a default dependency, not feature-gated; its capability
 record is still `unsupported` for production.
