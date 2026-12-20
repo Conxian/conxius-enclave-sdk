@@ -291,8 +291,8 @@ verification is the part that has to be right.
 | `BitcoinOutputClass::qsb_migration` | The F3 advisory classification |
 | `QsbManager` | Grinding, assembly, and miner submission return `ProtocolUnsupported` |
 
-Covered by 13 unit tests including a real ECDSA recovery round-trip, parity
-uniqueness, sighash binding, DER rejection cases, and the BIP-110 conflict.
+Covered by unit tests including a real ECDSA recovery round-trip, parity
+uniqueness, sighash binding, and DER rejection cases.
 
 ## 6. What this does not claim
 
