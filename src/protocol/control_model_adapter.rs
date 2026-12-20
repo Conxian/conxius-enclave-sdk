@@ -7,8 +7,6 @@
 //! would create a Cargo cycle.
 //!
 //! The Core-compatible DTOs in this module are intentionally available on the
-//! always-on adapter surface, independent of the `bip110_compliant` feature.
-//! That feature gates executable SDK validation in [`crate::protocol::bip110`];
 //! it does not gate serialized wire compatibility.
 
 use crate::config::Network;
@@ -360,69 +358,6 @@ pub fn project_production_rail_policy(
     })
 }
 
-/// Core's canonical BIP-110 limits from PR #184.
-///
-/// This serialized DTO is intentionally always available, independent of the
-/// `bip110_compliant` feature. The feature gates executable SDK validation,
-/// not the Core-compatible wire contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CoreBip110Limits {
-    pub max_pushdata_bytes: usize,
-    pub max_op_return_bytes: usize,
-    pub max_script_pubkey_bytes: usize,
-    pub max_witness_element_bytes: usize,
-}
-
-impl CoreBip110Limits {
-    /// Returns the exact canonical 256/83/34/256 limits.
-    pub const fn canonical() -> Self {
-        Self {
-            max_pushdata_bytes: 256,
-            max_op_return_bytes: 83,
-            max_script_pubkey_bytes: 34,
-            max_witness_element_bytes: 256,
-        }
-    }
-}
-
-impl Default for CoreBip110Limits {
-    fn default() -> Self {
-        Self::canonical()
-    }
-}
-
-/// Core's serialized BIP-110 transaction-shape measurements.
-///
-/// This serialized DTO is intentionally always available, independent of the
-/// `bip110_compliant` feature. The feature gates executable SDK validation,
-/// not the Core-compatible wire contract.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CoreBip110TransactionShape {
-    pub pushdata_sizes_bytes: Vec<usize>,
-    pub op_return_script_pubkey_sizes_bytes: Vec<usize>,
-    pub non_op_return_script_pubkey_sizes_bytes: Vec<usize>,
-    pub witness_element_sizes_bytes: Vec<usize>,
-}
-
-impl CoreBip110TransactionShape {
-    /// Creates a shape using Core's exact field order.
-    pub fn new(
-        pushdata_sizes_bytes: Vec<usize>,
-        op_return_script_pubkey_sizes_bytes: Vec<usize>,
-        non_op_return_script_pubkey_sizes_bytes: Vec<usize>,
-        witness_element_sizes_bytes: Vec<usize>,
-    ) -> Self {
-        Self {
-            pushdata_sizes_bytes,
-            op_return_script_pubkey_sizes_bytes,
-            non_op_return_script_pubkey_sizes_bytes,
-            witness_element_sizes_bytes,
-        }
-    }
-}
-
 /// Core's signed-envelope descriptor wire shape.
 ///
 /// This adapter exposes deterministic descriptor serialization and identity
@@ -581,18 +516,6 @@ mod tests {
     fn unknown_values_and_fields_fail_closed() {
         assert!(serde_json::from_str::<CoreTrustTier>(r#""t1""#).is_err());
         assert!(serde_json::from_str::<CoreChain>(r#""linea""#).is_err());
-        assert!(serde_json::from_str::<CoreBip110Limits>(
-            r#"{"max_pushdata_bytes":256,"max_op_return_bytes":83,"max_script_pubkey_bytes":34,"max_witness_element_bytes":256,"extra":0}"#
-        )
-        .is_err());
-        assert!(serde_json::from_str::<CoreBip110TransactionShape>(
-            r#"{"pushdata_sizes_bytes":[],"op_return_script_pubkey_sizes_bytes":[],"non_op_return_script_pubkey_sizes_bytes":[],"witness_element_sizes_bytes":[],"extra":[]}"#
-        )
-        .is_err());
-        assert!(serde_json::from_str::<CoreBip110Limits>(
-            r#"{"max_pushdata_bytes":"256","max_op_return_bytes":83,"max_script_pubkey_bytes":34,"max_witness_element_bytes":256}"#
-        )
-        .is_err());
     }
 
     #[test]
@@ -794,86 +717,6 @@ mod tests {
             Chain::BITCOIN,
         )
         .is_err());
-    }
-
-    #[test]
-    fn bip110_defaults_and_shape_use_exact_core_wire_contract() {
-        let limits = CoreBip110Limits::default();
-        assert_eq!(
-            limits,
-            CoreBip110Limits {
-                max_pushdata_bytes: 256,
-                max_op_return_bytes: 83,
-                max_script_pubkey_bytes: 34,
-                max_witness_element_bytes: 256,
-            }
-        );
-        assert_eq!(
-            serde_json::to_string(&limits).unwrap(),
-            r#"{"max_pushdata_bytes":256,"max_op_return_bytes":83,"max_script_pubkey_bytes":34,"max_witness_element_bytes":256}"#
-        );
-        assert_eq!(
-            serde_json::from_str::<CoreBip110Limits>(&serde_json::to_string(&limits).unwrap())
-                .unwrap(),
-            limits
-        );
-
-        let shape = CoreBip110TransactionShape::new(vec![1], vec![2], vec![3], vec![4]);
-        assert_eq!(shape.pushdata_sizes_bytes, vec![1]);
-        assert_eq!(shape.op_return_script_pubkey_sizes_bytes, vec![2]);
-        assert_eq!(shape.non_op_return_script_pubkey_sizes_bytes, vec![3]);
-        assert_eq!(shape.witness_element_sizes_bytes, vec![4]);
-        assert_eq!(
-            serde_json::to_string(&shape).unwrap(),
-            r#"{"pushdata_sizes_bytes":[1],"op_return_script_pubkey_sizes_bytes":[2],"non_op_return_script_pubkey_sizes_bytes":[3],"witness_element_sizes_bytes":[4]}"#
-        );
-        assert_eq!(
-            serde_json::from_str::<CoreBip110TransactionShape>(
-                &serde_json::to_string(&shape).unwrap()
-            )
-            .unwrap(),
-            shape
-        );
-    }
-
-    #[test]
-    fn bip110_provenance_fixture_matches_core_wire_contract() {
-        #[derive(Debug, Deserialize)]
-        struct Provenance {
-            repository: String,
-            commit: String,
-            pull_request: u64,
-        }
-
-        #[derive(Debug, Deserialize)]
-        struct Fixture {
-            provenance: Provenance,
-            limits: CoreBip110Limits,
-            transaction_shape: CoreBip110TransactionShape,
-        }
-
-        let fixture: Fixture = serde_json::from_str(include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/core_bip110_pr184.json"
-        )))
-        .unwrap();
-
-        assert_eq!(fixture.provenance.repository, "Conxian/lib-conxian-core");
-        assert_eq!(
-            fixture.provenance.commit,
-            "1699cf3b04ee0755756f5e8c38ec37388c89efbd"
-        );
-        assert_eq!(fixture.provenance.pull_request, 184);
-        assert_eq!(fixture.limits, CoreBip110Limits::canonical());
-        assert_eq!(
-            fixture.transaction_shape,
-            CoreBip110TransactionShape::new(
-                vec![32, 256],
-                vec![80, 83],
-                vec![22, 34],
-                vec![64, 256],
-            )
-        );
     }
 
     #[test]

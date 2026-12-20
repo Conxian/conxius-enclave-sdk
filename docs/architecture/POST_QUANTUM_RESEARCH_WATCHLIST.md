@@ -90,7 +90,7 @@ missing and are not optional.
 | If this happens | Then revisit |
 | --- | --- |
 | BIP-360 reaches a scheduled activation | AR-014 — build P2MR output support |
-| BIP-110 activates or its limits change | F2 — recompute `bip110_conflict`; legs 1 are dead as written |
+| ~~BIP-110 activates~~ | **Retired 2026-12-20** — BIP-110 is `Closed`; no reduced-data limits are modelled |
 | A leg-1 construction fits in 34 bytes | F2 — the incompatibility conclusion itself |
 | A QSB/PQB figure is verified on a **second mined transaction** | F6 — benchmark estimates are not mainnet proof |
 | PQB moves past NIST Level 1, or gains independent review | The "unaudited research code" exclusion on `bitcoin-qsb` |
