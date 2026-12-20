@@ -1,7 +1,7 @@
 # Conxius Enclave SDK: Agent Directives (Session 61, Aug 2026)
 
 > **Archive**: `docs/archive/AGENTS_archive_session_58.md` (full session + Phase tracking)
-> **Version**: v2.2.0 on `dev` (in development); latest published to crates.io: v2.1.0
+> **Version**: v2.2.1 on `dev`; latest GitHub release/tag: v2.2.1; latest crates.io publish: v2.1.0 (verified 2026-12-20)
 
 ## Core Ethos
 - **Hardware-backed**: Every signing path requires attestation. No TEE-bypass code paths.
