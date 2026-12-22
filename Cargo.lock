@@ -49,9 +49,9 @@ dependencies = [
 
 [[package]]
 name = "alloy-primitives"
-version = "1.7.3"
+version = "1.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5e9dbd49258ac3ab893a481d46be29b58be7f734dcac46cd80b6b13ee36566c"
+checksum = "bd254868e6760bcd7f113827296e1e8a0172c3c54940b84f0e206713c233891c"
 dependencies = [
  "alloy-rlp",
  "bytes",
@@ -64,7 +64,6 @@ dependencies = [
  "itoa",
  "k256 0.13.4",
  "keccak-asm",
- "paste",
  "proptest",
  "rand 0.9.5",
  "rapidhash",
@@ -388,7 +387,6 @@ dependencies = [
  "num-traits",
  "rusticata-macros",
  "thiserror 2.0.21",
- "time",
 ]
 
 [[package]]
@@ -527,9 +525,9 @@ checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 
 [[package]]
 name = "bitcoin"
-version = "0.32.102"
+version = "0.32.103"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb0ce8bd5baaa0d303a19915a6d93afed161f528654e42da2a7a97d05c59499a"
+checksum = "216beab02fbbdfbde7073de64f4bed519d3e8aa77c518630db67b2aea107be95"
 dependencies = [
  "base58ck",
  "bech32",
@@ -922,7 +920,7 @@ dependencies = [
  "p384",
  "pbkdf2",
  "quick-xml",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_core 0.10.1",
  "rand_core 0.6.4",
  "reqwest",
@@ -1081,7 +1079,7 @@ dependencies = [
  "p521",
  "pbkdf2",
  "pkcs8 0.11.0",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rsa",
  "sec1 0.8.1",
  "serde",
@@ -1219,12 +1217,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "data-encoding"
-version = "2.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
-
-[[package]]
 name = "defmt"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1287,7 +1279,6 @@ dependencies = [
  "asn1-rs",
  "displaydoc",
  "nom",
- "num-bigint",
  "num-traits",
  "rusticata-macros",
 ]
@@ -2505,12 +2496,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 
 [[package]]
-name = "lazy_static"
-version = "1.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
-
-[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2671,15 +2656,6 @@ checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
  "libm",
-]
-
-[[package]]
-name = "oid-registry"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12f40cff3dde1b6087cc5d5f5d4d65712f34016a03ed60e9c08dcc392736b5b7"
-dependencies = [
- "asn1-rs",
 ]
 
 [[package]]
@@ -3068,7 +3044,7 @@ dependencies = [
  "chacha20",
  "core_detect",
  "num-traits",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_xorshift",
  "regex-syntax",
  "unarray",
@@ -3122,7 +3098,7 @@ dependencies = [
  "bytes",
  "getrandom 0.4.3",
  "lru-slab",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_pcg",
  "ring",
  "rustc-hash",
@@ -3199,9 +3175,9 @@ dependencies = [
 
 [[package]]
 name = "rand"
-version = "0.10.4"
+version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
 dependencies = [
  "chacha20",
  "getrandom 0.4.3",
@@ -3446,7 +3422,7 @@ dependencies = [
  "parity-scale-codec",
  "primitive-types",
  "proptest",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand 0.8.8",
  "rand 0.9.5",
  "rlp",
@@ -4309,9 +4285,9 @@ dependencies = [
 
 [[package]]
 name = "tokio"
-version = "1.54.1"
+version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
+checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
 dependencies = [
  "bytes",
  "libc",
@@ -4695,9 +4671,9 @@ dependencies = [
 
 [[package]]
 name = "webauthn-attestation-ca"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29cf6bdd3a9dba27c82ccb27df26fe7d98d7593c0c45ddddf85166a117b50301"
+checksum = "329f817bd9eb937d2b9c7177c63577ccc712dd2ae110f02647cf53b73252b350"
 dependencies = [
  "crypto-glue",
  "serde",
@@ -4708,9 +4684,9 @@ dependencies = [
 
 [[package]]
 name = "webauthn-rs"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13a354e6b2ef6edc62835901fc18dd413b1370d624c8cd1aa328493bd809249b"
+checksum = "34992d03c5424a5b84cf36911c6c7cc9a92cc2be21ae7627f0eb0b14cf86b532"
 dependencies = [
  "serde",
  "tracing",
@@ -4721,16 +4697,16 @@ dependencies = [
 
 [[package]]
 name = "webauthn-rs-core"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d13e555c106095051abd70415b88546a0d3757a7990e05b4659b4fba19e46ac"
+checksum = "3e2fc6468ea579afe16689604ef2122e7098ab69c5436e0089c024f06d0564e9"
 dependencies = [
  "base64 0.21.7",
  "crypto-glue",
  "der-parser",
  "hex",
  "nom",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_chacha 0.10.0",
  "serde",
  "serde_cbor_2",
@@ -4742,14 +4718,13 @@ dependencies = [
  "uuid",
  "webauthn-attestation-ca",
  "webauthn-rs-proto",
- "x509-parser",
 ]
 
 [[package]]
 name = "webauthn-rs-proto"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5555714098cd069e3c8b31e58ac14250b9ae185e949c21416bccb55ce8ac8a5c"
+checksum = "ded2cec68c9a9f8125c02b2fd5d258d765eb75bba6832db2146bf99f2894c67e"
 dependencies = [
  "base64 0.21.7",
  "serde",
@@ -4971,23 +4946,6 @@ dependencies = [
  "signature 3.0.0",
  "spki 0.8.1",
  "tls_codec",
-]
-
-[[package]]
-name = "x509-parser"
-version = "0.18.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d43b0f71ce057da06bc0851b23ee24f3f86190b07203dd8f567d0b706a185202"
-dependencies = [
- "asn1-rs",
- "data-encoding",
- "der-parser",
- "lazy_static",
- "nom",
- "oid-registry",
- "rusticata-macros",
- "thiserror 2.0.21",
- "time",
 ]
 
 [[package]]

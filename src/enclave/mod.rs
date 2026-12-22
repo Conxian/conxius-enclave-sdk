@@ -125,9 +125,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Domain separator for all value-bearing signing request bindings.
 pub const VALUE_BEARING_SIGNING_DOMAIN: &str = "CONXIAN-VALUE-BEARING-SIGNING/v1";
+/// Domain separator for value-bearing proof-policy digests.
 pub const VALUE_BEARING_PROOF_POLICY_DOMAIN: &str = "CONXIAN-VALUE-BEARING-PROOF-POLICY/v1";
+/// Domain separator for canonicalised proof-authorization payloads.
 pub const VALUE_BEARING_CANONICAL_PROOF_AUTHORIZATION_DOMAIN: &str =
     "CONXIAN-VALUE-BEARING-CANONICAL-PROOF-AUTHORIZATION/v1";
+/// Policy identifier required by the production value-bearing signing path.
 pub const VALUE_BEARING_POLICY_ID: &str = "conxian.production.signing.v1";
 
 const MAX_CONTEXT_BYTES: usize = 4096;
@@ -149,6 +152,12 @@ fn append_len_prefixed(output: &mut Vec<u8>, value: &[u8]) -> ConclaveResult<()>
     Ok(())
 }
 
+/// Signing algorithm used by a value-bearing request.
+///
+/// Each variant corresponds to a distinct key type and signature scheme:
+/// - `EcdsaSecp256k1` — DER-encoded ECDSA over secp256k1 (Bitcoin legacy/segwit, Ethereum, Stacks).
+/// - `SchnorrSecp256k1` — 64-byte Schnorr signature over secp256k1 (BIP-340 / Taproot, Babylon).
+/// - `Ed25519` — 64-byte Ed25519 signature (Solana).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum SigningAlgorithm {
     EcdsaSecp256k1,
@@ -224,6 +233,13 @@ pub struct OperationContext {
 }
 
 impl OperationContext {
+    /// Constructs an operation context for a value-bearing signing request.
+    ///
+    /// `domain` is a non-empty, control-character-free identifier that
+    /// domain-separates this operation from others (e.g.
+    /// `"conxian/bitcoin/taproot"`). `context` is the raw payload covered by
+    /// the domain separation — typically the message digest — and must be
+    /// between 1 and `MAX_CONTEXT_BYTES` bytes.
     pub fn new(
         domain: impl Into<String>,
         purpose: ValueBearingPurpose,
@@ -302,6 +318,11 @@ pub struct SignerCapability {
 }
 
 impl SignerCapability {
+    /// Returns the baseline software/unverified capability used by simulator
+    /// and test enclave implementations.
+    ///
+    /// This capability never satisfies a [`TrustRequirement::hardware_backed`]
+    /// check; it is intentionally usable only for non-value-bearing operations.
     pub const fn software_unverified() -> Self {
         Self {
             provenance: SignerProvenance::Software,
@@ -310,14 +331,17 @@ impl SignerCapability {
         }
     }
 
+    /// Hardware isolation class claimed by this capability.
     pub fn provenance(&self) -> SignerProvenance {
         self.provenance
     }
 
+    /// Whether the capability was issued by a verified hardware provider.
     pub fn verification(&self) -> SignerVerification {
         self.verification
     }
 
+    /// Policy identifier this capability was issued under, if any.
     pub fn policy_id(&self) -> Option<&str> {
         self.policy_id.as_deref()
     }
@@ -466,6 +490,12 @@ pub struct ValueBearingSignRequest {
 }
 
 impl ValueBearingSignRequest {
+    /// Constructs a value-bearing signing request, validating that the key
+    /// binding's public key length matches `algorithm` and that any Taproot
+    /// tweak is exactly 32 bytes.
+    ///
+    /// Returns `Err(ConclaveError::InvalidPayload)` for mismatched key length
+    /// or an incorrectly sized Taproot tweak.
     pub fn new(
         operation_context: OperationContext,
         algorithm: SigningAlgorithm,
