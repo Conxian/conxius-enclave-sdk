@@ -135,6 +135,20 @@ impl HardwareProviderType {
     }
 }
 
+/// Hardware assurance tier claimed by an attestation report.
+///
+/// A higher tier indicates a stronger isolation guarantee. Policy verification
+/// is required to establish the tier from authentic evidence; the report's
+/// self-declared level is never trusted on its own.
+///
+/// - `Software` — no hardware isolation; accepted only by the crate-internal
+///   test fixture.
+/// - `TEE` — generic trusted execution environment; accepted only by the
+///   crate-internal test fixture in the current release.
+/// - `StrongBox` — Android StrongBox/KeyMint hardware-backed key storage.
+/// - `CloudTEE` — cloud-hosted TEE (AWS Nitro, Intel SGX, AMD SEV-SNP).
+/// - `Threshold` — composed M-of-N report whose share reports each satisfy the
+///   single-mechanism policy.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum AttestationLevel {
     Software,
@@ -144,6 +158,11 @@ pub enum AttestationLevel {
     Threshold,
 }
 
+/// Category of an attestation report payload.
+///
+/// Currently only `DeviceIntegrity` reports are supported. The variant is
+/// encoded in the signed envelope so a future report type cannot be confused
+/// with an existing one.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AttestationReportType {
     DeviceIntegrity,
@@ -157,6 +176,7 @@ pub enum AttestationPurpose {
 }
 
 impl AttestationPurpose {
+    /// Stable string token used in the signed attestation envelope.
     pub fn canonical_token(self) -> &'static str {
         match self {
             Self::Sign => "PURPOSE_SIGN",
@@ -179,6 +199,7 @@ pub enum AttestationAlgorithm {
 }
 
 impl AttestationAlgorithm {
+    /// Stable string token used in the signed attestation envelope.
     pub fn canonical_token(self) -> &'static str {
         match self {
             Self::Ed25519 => "ALGORITHM_ED25519",
@@ -289,6 +310,7 @@ impl AttestationExtension {
         }
     }
 
+    /// Returns the [`AttestationPurpose`] this extension encodes, if any.
     pub fn purpose(&self) -> Option<AttestationPurpose> {
         match self {
             Self::PurposeSign => Some(AttestationPurpose::Sign),
@@ -297,6 +319,7 @@ impl AttestationExtension {
         }
     }
 
+    /// Returns the [`AttestationAlgorithm`] this extension encodes, if any.
     pub fn algorithm(&self) -> Option<AttestationAlgorithm> {
         match self {
             Self::AlgorithmEd25519 => Some(AttestationAlgorithm::Ed25519),
@@ -367,6 +390,12 @@ pub struct ThresholdParticipantEvidence {
 }
 
 impl ThresholdParticipantEvidence {
+    /// Constructs a participant entry binding `participant_id` to `device_public_key`.
+    ///
+    /// `participant_id` must be non-zero (FROST identifiers start at 1).
+    /// `device_public_key` must be the raw bytes of the Ed25519 verifying key
+    /// that signed the corresponding share report; the verifier checks this
+    /// binding to prevent one device from occupying multiple slots.
     pub fn new(participant_id: u16, device_public_key: &[u8]) -> ConclaveResult<Self> {
         if participant_id == 0 || device_public_key.is_empty() {
             return Err(ConclaveError::InvalidPayload);
@@ -681,6 +710,10 @@ impl AttestationPolicy {
         self.max_future_skew_secs = max_future_skew_secs;
         Ok(self)
     }
+    /// Returns a policy requiring the specified signing purpose.
+    ///
+    /// Replaces any previously set purpose extension so the required extension
+    /// list never contains two purpose tokens simultaneously.
     pub fn with_required_purpose(mut self, purpose: AttestationPurpose) -> Self {
         self.required_purpose = purpose;
         self.required_extensions
@@ -692,6 +725,7 @@ impl AttestationPolicy {
         self
     }
 
+    /// Returns a policy requiring the specified signing algorithm.
     pub fn with_required_algorithm(mut self, algorithm: AttestationAlgorithm) -> Self {
         self.required_algorithm = algorithm;
         self
@@ -736,26 +770,32 @@ impl AttestationPolicy {
         Ok(self)
     }
 
+    /// Hardware assurance tiers this policy accepts.
     pub fn allowed_levels(&self) -> &[AttestationLevel] {
         &self.allowed_levels
     }
 
+    /// Maximum age (in seconds) a report may have relative to the wall clock.
     pub fn max_age_secs(&self) -> u64 {
         self.max_age_secs
     }
 
+    /// Maximum number of seconds a report's timestamp may be ahead of the wall clock.
     pub fn max_future_skew_secs(&self) -> u64 {
         self.max_future_skew_secs
     }
 
+    /// Signing purpose this policy requires in the report's extension list.
     pub fn required_purpose(&self) -> AttestationPurpose {
         self.required_purpose
     }
 
+    /// Signing algorithm this policy requires in the report's extension list.
     pub fn required_algorithm(&self) -> AttestationAlgorithm {
         self.required_algorithm
     }
 
+    /// Extension tokens every accepted report must carry.
     pub fn required_extensions(&self) -> &[AttestationExtension] {
         &self.required_extensions
     }
@@ -875,6 +915,11 @@ impl AttestationPolicy {
         Ok(Sha256::digest(canonical).into())
     }
 
+    /// Returns the current status of the provider-specific verifier.
+    ///
+    /// `Unavailable` is the only status in production releases. Use this to
+    /// surface the limitation in upstream diagnostics rather than silently
+    /// failing closed without explanation.
     pub fn provider_verifier_status(&self) -> ProviderVerifierStatus {
         match self.provider_verifier {
             ProviderVerifier::Unavailable => ProviderVerifierStatus::Unavailable,
@@ -947,6 +992,17 @@ impl AttestationPolicy {
     }
 }
 
+/// Signed, versioned attestation report produced by a hardware enclave.
+///
+/// The report covers the device's integrity level, challenge nonce, operation
+/// public key, extension tokens, and certificate chain under a single Ed25519
+/// signature. For threshold (M-of-N) compositions, the top-level report
+/// carries per-share sub-reports in `threshold_shares` instead of a signature
+/// of its own.
+///
+/// Use [`DeviceIntegrityReport::verify_with_policy`] to verify a report against
+/// an explicit [`AttestationPolicy`], or [`DeviceIntegrityReport::verify`] for
+/// the production-default policy.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceIntegrityReport {
     pub report_version: u16,
