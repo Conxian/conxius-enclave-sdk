@@ -42,8 +42,14 @@ pub use protocol::licensing;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm_bindings;
 
+/// Convenience alias used throughout the SDK for fallible operations.
 pub type ConclaveResult<T> = Result<T, ConclaveError>;
 
+/// Protocol that the SDK names but cannot yet perform value-bearing operations on.
+///
+/// Used as the `protocol` field of [`ConclaveError::ProtocolUnsupported`]. Each
+/// variant corresponds to a protocol module whose value-bearing path is gated
+/// behind independent cryptographic review (see `PRODUCTION_READINESS.md`).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error,
 )]
@@ -60,6 +66,11 @@ pub enum UnsupportedProtocol {
     Qsb,
 }
 
+/// Operation within a known protocol that cannot yet be performed.
+///
+/// Used as the `operation` field of [`ConclaveError::ProtocolUnsupported`]. The
+/// variants are intentionally broad so they remain stable as individual
+/// implementations mature.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error,
 )]
@@ -108,6 +119,12 @@ pub enum UnsupportedOperation {
     MinerDirectSubmission,
 }
 
+/// Why a protocol/operation combination is unsupported.
+///
+/// Currently the only reason is `NoAuditedImplementation`. When a provider
+/// implementation completes independent cryptographic review, the corresponding
+/// [`UnsupportedProtocol`]/[`UnsupportedOperation`] pair will be removed from
+/// this error path.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error,
 )]
@@ -149,6 +166,11 @@ pub enum BoundaryValidationError {
     InvalidChallengeWindow,
 }
 
+/// Top-level error type returned by all SDK operations.
+///
+/// Variants are designed to be safe to log and transmit: none carry raw key
+/// material, plaintext secrets, or caller-controlled byte buffers that could
+/// leak sensitive data through `Debug` or `Display`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error)]
 pub enum ConclaveError {
     #[error("Hardware Enclave Error: {0}")]
@@ -191,6 +213,10 @@ pub enum ConclaveError {
     SecretExportForbidden,
 }
 
+/// Convenience constructor for [`ConclaveError::ProtocolUnsupported`].
+///
+/// Always sets the reason to [`UnsupportedReason::NoAuditedImplementation`] so
+/// call sites cannot accidentally supply a weaker rationale.
 pub(crate) fn protocol_unsupported(
     protocol: UnsupportedProtocol,
     operation: UnsupportedOperation,
