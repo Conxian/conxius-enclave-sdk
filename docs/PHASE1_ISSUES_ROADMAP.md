@@ -181,13 +181,14 @@ Support RGB protocol state transition signing. Enable asset transfers and contra
 
 ### Category: BIP-110 & Protocol Compliance
 
-#### [SDK-007] Enforce BIP-110 in Signing Operations
+#### [SDK-007] Enforce BIP-110 in Signing Operations — WITHDRAWN 2026-12-20
 **Type**: Enhancement  
 **Priority**: 🟠 HIGH  
 **Depends On**: CORE-004, SDK-001  
 
 **Description**:
-Ensure all signing operations respect BIP-110 data limits. Add validation before signing.
+Withdrawn. BIP-110 is `Closed` and was never activated; enforcing its limits before signing
+would refuse transactions mainnet accepts. The module, feature flag and enforcer were deleted.
 
 **Acceptance Criteria**:
 - [ ] Pre-signing checks for:
@@ -196,12 +197,9 @@ Ensure all signing operations respect BIP-110 data limits. Add validation before
   - ScriptPubKey ≤ 34 bytes
 - [ ] Suggestions for optimization
 - [ ] Warnings logged with helpful context
-- [ ] 10+ test cases for edge cases
-- [ ] Documentation: BIP-110 compliance guide
-
-**Files to Modify**:
-- `src/protocol/bip110.rs` (enhance)
-- All `src/protocol/*.rs` files (add pre-sign checks)
+**Status**: Withdrawn 2026-12-20. `src/protocol/bip110.rs`,
+`src/signing/bip110_signing.rs` and the `bip110_compliant` feature were deleted; nothing remains
+to enhance.
 
 ---
 
@@ -320,7 +318,7 @@ Ensure SDK dependencies are synchronized with core library and compatible with g
 | SDK-004 | BIP-322 Attestation | 🟠 | Enh | ✅ |
 | SDK-005 | Babylon Staking | 🟠 | Impl | ✅ |
 | SDK-006 | RGB Transitions | 🟠 | Impl | ✅ |
-| SDK-007 | BIP-110 Enforcement | 🟠 | Enh | ✅ |
+| SDK-007 | BIP-110 Enforcement | 🟠 | Enh | ❌ withdrawn |
 | SDK-008 | Taproot Utils | 🟠 | Enh | ✅ |
 | SDK-009 | Test Harness | 🟠 | Test | ✅ |
 | SDK-010 | Compatibility Matrix | 🟠 | Doc | ✅ |
@@ -337,7 +335,7 @@ SDK-001 (Implement UCS)
     ├→ SDK-004 (BIP-322)
     ├→ SDK-005 (Babylon)
     ├→ SDK-006 (RGB)
-    └→ SDK-007 (BIP-110)
+    └→ SDK-007 (BIP-110, withdrawn)
         └→ SDK-008 (Taproot Utils)
             └→ SDK-009 (Test Harness)
                 └→ SDK-010 (Compatibility)

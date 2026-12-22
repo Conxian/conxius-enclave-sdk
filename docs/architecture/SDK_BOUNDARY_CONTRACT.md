@@ -44,9 +44,9 @@ deployment, independent-review, and exact-artifact evidence is complete.
 The adapter API distinguishes wire representation from authorization: tier
 round trips use the explicitly named representation helpers, while
 `project_production_rail_policy` requires a Core verification class and
-enforces Core's `Strict` → `LightClient` invariant. Core-compatible BIP-110
-DTOs remain available without `bip110_compliant`; that feature gates executable
-SDK validation only.
+enforces Core's `Strict` → `LightClient` invariant. BIP-110 support was removed
+on 2026-12-20: the proposal is `Closed` and was never activated, so the SDK no
+longer models its limits or gates signing on them.
 
 ## 1. Core Module Boundaries
 

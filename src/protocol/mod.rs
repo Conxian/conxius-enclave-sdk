@@ -10,7 +10,6 @@ pub mod ark;
 pub mod asset;
 pub mod asset_tests;
 pub mod babylon;
-pub mod bip110;
 pub mod bip322;
 pub mod bitcoin;
 pub mod bitcoin_tests;

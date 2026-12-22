@@ -665,62 +665,7 @@
         "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
       ],
       "exclusion": "Verification is limited to native P2WPKH and native P2TR key-path Simple signatures; no Bitcoin Script/Tapscript interpreter, Full or Proof-of-Funds verification, hardware/provider runtime evidence, independent review, release artifact, or production support is established.",
-      "notes": "Native P2WPKH and native P2TR key-path Simple signatures have cryptographic verification with typed network-aware outcomes and official BIP-322 basic/generated vectors. P2WSH and Taproot script-path/annex paths return explicit inconclusive outcomes, while Full and Proof-of-Funds payloads return dedicated typed unsupported errors. Construction helpers and BIP-110 checks do not expand this verification boundary."
-    },
-    {
-      "id": "bitcoin-bip110",
-      "name": "BIP-110 reduced-data compliance",
-      "family": "bitcoin",
-      "api": "yes",
-      "implementation": "partial",
-      "integration": "no",
-      "independentReview": "not-evidenced",
-      "productionSupport": "conditional",
-      "evidenceRefs": [
-        "src/protocol/bip110.rs:1-240",
-        "src/protocol/bip322.rs:1-222",
-        "docs/architecture/GAP_SCORECARD.md:1-80",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/179"
-      ],
-      "evidenceChain": [
-        {
-          "stage": "requirement",
-          "refs": [
-            "docs/architecture/GAP_SCORECARD.md:1-80",
-            "https://github.com/Conxian/conxius-enclave-sdk/issues/179"
-          ]
-        },
-        {
-          "stage": "code",
-          "refs": [
-            "src/protocol/bip110.rs:1-240",
-            "src/protocol/bip322.rs:1-222"
-          ]
-        },
-        {
-          "stage": "test",
-          "refs": [
-            "src/protocol/bip110.rs:1-240"
-          ]
-        },
-        {
-          "stage": "ci",
-          "refs": [
-            ".github/workflows/ci.yml:1-100"
-          ]
-        },
-        {
-          "stage": "artifact",
-          "refs": []
-        }
-      ],
-      "blockers": [
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/179",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/196",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
-      ],
-      "exclusion": "Local compliance and chunking tests do not prove complete canonical Bitcoin signing or release support.",
-      "notes": "The feature is recorded as an API/implementation aid, not as a production release decision."
+      "notes": "Native P2WPKH and native P2TR key-path Simple signatures have cryptographic verification with typed network-aware outcomes and official BIP-322 basic/generated vectors. P2WSH and Taproot script-path/annex paths return explicit inconclusive outcomes, while Full and Proof-of-Funds payloads return dedicated typed unsupported errors. Construction helpers do not expand this verification boundary."
     },
     {
       "id": "bitcoin-qsb",
@@ -770,7 +715,7 @@
       ],
       "blockers": [],
       "exclusion": "Verification-only. Grinding, script assembly, and miner-direct submission return ProtocolUnsupported. No QSB transaction has been constructed, signed, verified against a real mainnet spend, or submitted by this SDK, and no quantum-safety claim is made for any key the SDK manages. Only the shared hash-to-DER `lottery` stage is covered; PQB's `signature` and `timeline` stages are not (#892).",
-      "notes": "Implements the hash-to-signature gate, BIP-66 DER validity, and independent ECDSA recovery re-derivation so a claimed hit can be checked in Rust rather than only in the public Python harness. Records the measured incompatibility between a QSB bare scriptPubKey (8703 bytes in the reference construction) and the modelled BIP-110 scriptPubKey cap (34 bytes), and an advisory output-class classification. QSB is a last-resort single-transaction fallback, not a network upgrade; a protocol-level soft fork (BIP-360) remains the intended answer."
+      "notes": "Implements the hash-to-signature gate, BIP-66 DER validity, and independent ECDSA recovery re-derivation so a claimed hit can be checked in Rust rather than only in the public Python harness. Records the QSB bare scriptPubKey size (8703 bytes in the reference construction) against the 10,000-byte legacy script envelope, and an advisory output-class classification. QSB is a last-resort single-transaction fallback, not a network upgrade; a protocol-level soft fork (BIP-360) remains the intended answer."
     },
     {
       "id": "ethereum",
