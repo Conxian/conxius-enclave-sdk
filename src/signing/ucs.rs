@@ -81,10 +81,15 @@ pub struct EnclaveUniversalSigner<'a> {
 }
 
 impl<'a> EnclaveUniversalSigner<'a> {
+    /// Wraps `enclave` as the backing provider for all signing calls.
     pub fn new(enclave: &'a dyn EnclaveManager) -> Self {
         Self { enclave }
     }
 
+    /// Returns a reference to the underlying [`EnclaveManager`].
+    ///
+    /// Useful for direct enclave operations (e.g. `get_public_key`) that fall
+    /// outside the [`UniversalChainSigner`] surface.
     pub fn enclave(&self) -> &dyn EnclaveManager {
         self.enclave
     }
