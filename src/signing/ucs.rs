@@ -81,10 +81,15 @@ pub struct EnclaveUniversalSigner<'a> {
 }
 
 impl<'a> EnclaveUniversalSigner<'a> {
+    /// Wraps `enclave` as the backing provider for all signing calls.
     pub fn new(enclave: &'a dyn EnclaveManager) -> Self {
         Self { enclave }
     }
 
+    /// Returns a reference to the underlying [`EnclaveManager`].
+    ///
+    /// Useful for direct enclave operations (e.g. `get_public_key`) that fall
+    /// outside the [`UniversalChainSigner`] surface.
     pub fn enclave(&self) -> &dyn EnclaveManager {
         self.enclave
     }
@@ -94,6 +99,11 @@ impl<'a> EnclaveUniversalSigner<'a> {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
+/// Per-call inputs that vary between chain-family signing methods.
+///
+/// Collected here so [`sign_with_context`] can share one construction path
+/// for every [`UniversalChainSigner`] method instead of repeating the
+/// value-bearing request setup inline.
 struct SignContext<'a> {
     domain: &'a str,
     purpose: ValueBearingPurpose,
@@ -104,6 +114,12 @@ struct SignContext<'a> {
     taproot_tweak: Option<Vec<u8>>,
 }
 
+/// Builds and executes a value-bearing signing request from `ctx`.
+///
+/// Resolves the signer public key from the enclave for the given derivation
+/// path, constructs a fully-bound [`ValueBearingSignRequest`], routes it
+/// through the value-bearing signing path, and returns the hex-encoded
+/// signature on success.
 fn sign_with_context(enclave: &dyn EnclaveManager, ctx: SignContext<'_>) -> ConclaveResult<String> {
     let context_bytes = ctx.message_digest.to_vec();
     let operation_context = OperationContext::new(ctx.domain, ctx.purpose, context_bytes)?;

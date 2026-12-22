@@ -125,9 +125,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Domain separator for all value-bearing signing request bindings.
 pub const VALUE_BEARING_SIGNING_DOMAIN: &str = "CONXIAN-VALUE-BEARING-SIGNING/v1";
+/// Domain separator for value-bearing proof-policy digests.
 pub const VALUE_BEARING_PROOF_POLICY_DOMAIN: &str = "CONXIAN-VALUE-BEARING-PROOF-POLICY/v1";
+/// Domain separator for canonicalised proof-authorization payloads.
 pub const VALUE_BEARING_CANONICAL_PROOF_AUTHORIZATION_DOMAIN: &str =
     "CONXIAN-VALUE-BEARING-CANONICAL-PROOF-AUTHORIZATION/v1";
+/// Policy identifier required by the production value-bearing signing path.
 pub const VALUE_BEARING_POLICY_ID: &str = "conxian.production.signing.v1";
 
 const MAX_CONTEXT_BYTES: usize = 4096;
@@ -149,6 +152,12 @@ fn append_len_prefixed(output: &mut Vec<u8>, value: &[u8]) -> ConclaveResult<()>
     Ok(())
 }
 
+/// Signing algorithm used by a value-bearing request.
+///
+/// Each variant corresponds to a distinct key type and signature scheme:
+/// - `EcdsaSecp256k1` — DER-encoded ECDSA over secp256k1 (Bitcoin legacy/segwit, Ethereum, Stacks).
+/// - `SchnorrSecp256k1` — 64-byte Schnorr signature over secp256k1 (BIP-340 / Taproot, Babylon).
+/// - `Ed25519` — 64-byte Ed25519 signature (Solana).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum SigningAlgorithm {
     EcdsaSecp256k1,
@@ -224,6 +233,13 @@ pub struct OperationContext {
 }
 
 impl OperationContext {
+    /// Constructs an operation context for a value-bearing signing request.
+    ///
+    /// `domain` is a non-empty, control-character-free identifier that
+    /// domain-separates this operation from others (e.g.
+    /// `"conxian/bitcoin/taproot"`). `context` is the raw payload covered by
+    /// the domain separation — typically the message digest — and must be
+    /// between 1 and `MAX_CONTEXT_BYTES` bytes.
     pub fn new(
         domain: impl Into<String>,
         purpose: ValueBearingPurpose,
@@ -302,6 +318,11 @@ pub struct SignerCapability {
 }
 
 impl SignerCapability {
+    /// Returns the baseline software/unverified capability used by simulator
+    /// and test enclave implementations.
+    ///
+    /// This capability never satisfies a [`TrustRequirement::hardware_backed`]
+    /// check; it is intentionally usable only for non-value-bearing operations.
     pub const fn software_unverified() -> Self {
         Self {
             provenance: SignerProvenance::Software,
@@ -310,14 +331,17 @@ impl SignerCapability {
         }
     }
 
+    /// Hardware isolation class claimed by this capability.
     pub fn provenance(&self) -> SignerProvenance {
         self.provenance
     }
 
+    /// Whether the capability was issued by a verified hardware provider.
     pub fn verification(&self) -> SignerVerification {
         self.verification
     }
 
+    /// Policy identifier this capability was issued under, if any.
     pub fn policy_id(&self) -> Option<&str> {
         self.policy_id.as_deref()
     }
@@ -466,6 +490,12 @@ pub struct ValueBearingSignRequest {
 }
 
 impl ValueBearingSignRequest {
+    /// Constructs a value-bearing signing request, validating that the key
+    /// binding's public key length matches `algorithm` and that any Taproot
+    /// tweak is exactly 32 bytes.
+    ///
+    /// Returns `Err(ConclaveError::InvalidPayload)` for mismatched key length
+    /// or an incorrectly sized Taproot tweak.
     pub fn new(
         operation_context: OperationContext,
         algorithm: SigningAlgorithm,
@@ -771,6 +801,17 @@ impl ValueBearingReplayAuthorization {
 }
 
 /// Typed result that can only be issued by a provider-verified signing path.
+///
+/// Carries the raw signature alongside the full attestation evidence,
+/// operation binding digest, and optional proof set that the manager verified
+/// before constructing this value. The signature alone is never sufficient;
+/// callers should inspect [`Self::attestation`] and [`Self::proof_set`] when
+/// routing through settlement or authorization flows.
+///
+/// A `ValueBearingSignResponse` can only be constructed via
+/// [`ValueBearingSignResponse::from_provider_at_time`]. There is no public
+/// constructor — this prevents callers from fabricating responses that bypass
+/// the provider-evidence and operation-binding checks.
 #[derive(Debug, Clone)]
 pub struct ValueBearingSignResponse {
     response: SignResponse,
@@ -992,6 +1033,12 @@ impl ValueBearingSignResponse {
     }
 }
 
+/// Legacy, non-value-bearing signing request forwarded to [`EnclaveManager::sign`].
+///
+/// This type is intentionally decoupled from [`ValueBearingSignRequest`]. Callers
+/// that need replay protection, attestation evidence, or hardware-provenance
+/// binding must construct a `ValueBearingSignRequest` instead; using this type
+/// on the value-bearing path would bypass every security check.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SignRequest {
     pub algorithm: SigningAlgorithm,
@@ -1001,6 +1048,14 @@ pub struct SignRequest {
     pub taproot_tweak: Option<Vec<u8>>,
 }
 
+/// Raw signing output returned by [`EnclaveManager::sign`] and by provider
+/// implementations of [`EnclaveManager::sign_value_bearing_provider`].
+///
+/// For value-bearing paths the caller must check `device_attestation` before
+/// trusting the signature: the attestation must be non-empty and must pass
+/// [`DeviceIntegrityReport::verify_with_policy`] against the request's binding.
+/// A missing or empty `device_attestation` is rejected by
+/// [`ValueBearingSignResponse::from_provider_at_time`].
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SignResponse {
     pub signature_hex: String,
@@ -1008,7 +1063,30 @@ pub struct SignResponse {
     pub device_attestation: Option<String>,
 }
 
+/// Core enclave interface that every hardware-backed provider must implement.
+///
+/// The trait is split into two layers:
+///
+/// - **Legacy / non-value-bearing** — [`initialize`][Self::initialize],
+///   [`generate_key`][Self::generate_key], [`get_public_key`][Self::get_public_key],
+///   [`sign`][Self::sign], and optionally [`unlock`][Self::unlock]. These are
+///   suitable for key management and non-financial signing workflows.
+///
+/// - **Value-bearing** — [`sign_value_bearing_provider`][Self::sign_value_bearing_provider],
+///   [`unlock_value_bearing`][Self::unlock_value_bearing], and
+///   [`sign_value_bearing`][Self::sign_value_bearing]. These require a
+///   provider-issued [`SignerCapability`] and must never fall back to the legacy
+///   path. The default implementation of each value-bearing method fails closed.
+///
+/// Implementors that do not yet have a hardware-verified provider can rely on
+/// the default method bodies; they will return [`ConclaveError::Unsupported`]
+/// for every value-bearing call, which is the correct fail-closed behaviour.
 pub trait EnclaveManager: Send + Sync {
+    /// Initialises the enclave and any internal state required before use.
+    ///
+    /// Must be called once before any other method. Implementations may check
+    /// hardware availability, load key material, or verify that attestation
+    /// can be produced.
     fn initialize(&self) -> ConclaveResult<()>;
     /// Legacy unlock is opt-in. A default implementation must not claim that a
     /// session exists when an implementation has not established one.
@@ -1017,8 +1095,29 @@ pub trait EnclaveManager: Send + Sync {
             "enclave unlock is not implemented by this manager".to_string(),
         ))
     }
+    /// Creates and durably stores a hardware-backed key identified by `key_id`.
+    ///
+    /// Returns a stable, provider-specific identifier for the generated key
+    /// (often identical to the supplied `key_id`). The returned value is passed
+    /// to subsequent [`SignRequest`] calls as `key_id`.
     fn generate_key(&self, key_id: &str) -> ConclaveResult<String>;
+
+    /// Returns the compressed public key for `derivation_path` as a hex string.
+    ///
+    /// The [`EnclaveUniversalSigner`][crate::signing::ucs::EnclaveUniversalSigner]
+    /// calls this to resolve the signer public key before constructing a
+    /// [`ValueBearingSignRequest`]. The returned key must match the key the
+    /// enclave will actually use to sign — a mismatch is caught by the
+    /// attestation binding check and results in an `Unsupported` error.
     fn get_public_key(&self, derivation_path: &str) -> ConclaveResult<String>;
+
+    /// Legacy, non-value-bearing signing path.
+    ///
+    /// Signs `request.message_hash` using the hardware key at
+    /// `request.derivation_path`. Value-bearing callers must use
+    /// [`EnclaveManager::sign_value_bearing`] instead; this method does not
+    /// produce attestation evidence and must not be called on the value-bearing
+    /// code path.
     fn sign(&self, request: SignRequest) -> ConclaveResult<SignResponse>;
 
     /// Existing implementations default to software/unverified provenance.
