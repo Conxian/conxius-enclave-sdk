@@ -1,35 +1,43 @@
 # Conxian Org-Wide Phased Plan
 
 > Generated 2026-08-30 by an AI agent (OpenHands) during the Session 63
-> org-wide sweep. This is a living map of the 15-repo Conxian org: inventory,
+> org-wide sweep. This is a living map of the 16-repo Conxian org: inventory,
 > dependency chain, open work, phased execution order, costs, and the repos each
 > phase touches. Canonical home should eventually be `.github-private` (the
 > central "Map and Guide"); this copy lives in the SDK so it can travel with the
 > dependency-chain work.
 
-## 1. Org inventory (15 repos)
+## 1. Org inventory (16 repos)
+
+> **Refreshed 2026-12-22 from the GitHub API.** The 2026-08-30 table listed three
+> repositories that no longer exist — `Conxian` (Clarity, deleted), `conxian_ui`
+> (deleted), and `conxius-orbit` (deleted; the earlier "archived" label was wrong,
+> the API returns 404) — and omitted four that do exist. Counts below are live.
 
 | Repo | Lang | Role | Open issues | Open PRs | Last push |
 | --- | --- | --- | ---: | ---: | --- |
-| `conxius-enclave-sdk` | Rust | TEE/hardware signing SDK (source of truth for crypto) | 6 | 0 | 2026-08-30 |
-| `lib-conxian-core` | Rust | Shared protocol primitives | 0 | 0 | 2026-08-30 |
-| `conxian-nexus` | Rust | Postgres/Redis delivery runtime (`sqlx`+`redis`) | 2 | 0 | 2026-08-29 |
-| `conxian-gateway` | Rust | Redis middleware, ISO 20022 bridge | 1 | 3 | 2026-08-30 |
-| `Conxian` | Clarity | Stacks-native automated monetary protocol | 9 | 1 | 2026-08-29 |
-| `conxian-business` | Python | Control plane / "Central Nervous System" | 7 | 0 | 2026-08-29 |
-| `conxius-wallet` | TS | Android-first, offline-first sovereign wallet | 3 | 0 | 2026-08-29 |
-| `conxius-platform` | TS | Dev/ops + org-wide rulesets | 7 | 0 | 2026-08-29 |
-| `conxian_market` | TS | Discovery / deployment / settlement / escrow | 1 | 0 | 2026-08-29 |
-| `conxian_ui` | TS | UI | 1 | 0 | 2026-08-29 |
-| `conxian.github.io` | HTML | GitHub Pages | 1 | 0 | 2026-08-29 |
-| `conxian-labs-site` | HTML | Marketing site | 0 | 0 | 2026-08-27 |
-| `.github` | Python | Public defaults / doc guidance | 4 | 0 | 2026-08-16 |
-| `.github-private` | Python | Central "Map and Guide" (private) | 0* | 0 | 2026-08-29 |
-| `conxius-orbit` | Python | Stacks deployment toolkit | — archived — | — | 2026-08-06 |
+| `conxian-business` | Python | Portfolio governance / control plane | 100 | 0 | 2026-12-21 |
+| `conxian-gateway` | Rust | Redis middleware, ISO 20022 bridge | 35 | 4 | 2026-12-22 |
+| `conxius-platform` | TypeScript | Dev/ops + org-wide rulesets | 25 | 3 | 2026-12-22 |
+| `conxius-enclave-sdk` | Rust | TEE/hardware signing SDK (source of truth for crypto) | 16 | 10 | 2026-12-20 |
+| `.github-private` | Python | Central "Map and Guide" (private) | 13 | 0 | 2026-12-20 |
+| `.github` | Python | Public defaults / doc guidance | 12 | 2 | 2026-12-20 |
+| `conxian-nexus` | Rust | Postgres/Redis delivery runtime (`sqlx`+`redis`) | 9 | 2 | 2026-12-20 |
+| `conxian_market` | TypeScript | Discovery / deployment / settlement / escrow | 9 | 2 | 2026-12-20 |
+| `conxius-wallet` | TypeScript | Android-first, offline-first sovereign wallet | 8 | 9 | 2026-12-21 |
+| `lib-conxian-core` | Rust | Shared protocol primitives | 5 | 3 | 2026-12-22 |
+| `conxian-labs-site` | HTML | Marketing site | 4 | 5 | 2026-12-20 |
+| `conxian-tenant0-access` | Python | Tenant-0 vault and access (private) | 4 | 1 | 2026-12-22 |
+| `conxian.github.io` | HTML | GitHub Pages | 1 | 1 | 2026-12-20 |
+| `conxian-org-site` | MDX | Org site | 1 | 4 | 2026-12-20 |
+| `dual-spiral-research-extension` | JavaScript | Research extension | 0 | 0 | 2026-12-20 |
+| `governance-provider` | — | Governance taxonomy publisher (placeholder; publishes nothing, so the platform taxonomy lock stays fail-closed) | 0 | 0 | 2026-12-20 |
 
-\* `.github-private` counts may be under-reported depending on token membership scope.
+**Totals: 242 open issues, 46 open PRs.**
 
-**Totals (excluding archived): 42 open issues, 6 open PRs.**
+> No PR can merge org-wide until the GitHub Actions billing lock lifts (2027-01-05).
+> Every workflow job fails before starting with "your account is locked due to a
+> billing issue", so the PR column is queued work, not throughput.
 
 ## 2. Dependency chain (already wired)
 
