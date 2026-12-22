@@ -91,3 +91,8 @@ release-evidence/
 .audit_report_*
 /pre_commit_review.json
 __pycache__
+
+# chunk runtime state (config.json is tracked)
+.chunk/*-pool.json
+.chunk/cache/
+.agent_tmp/
