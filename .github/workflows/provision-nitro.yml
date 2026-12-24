@@ -1,4 +1,5 @@
 name: provision-nitro
+# blocked-provider: aws — No AWS credentials are available (InvalidClientTokenId). This pipeline becomes valid the moment an OIDC role exists; it is blocked, not dead.
 
 # Concrete Nitro enclave provisioning + attestation pipeline (#242).
 #
