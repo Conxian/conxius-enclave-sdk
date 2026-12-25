@@ -88,22 +88,18 @@ The second is the fallible production boundary. It is not a replacement for
 `ReplayGuard`; it prevents an adapter caller from treating an unsupported SDK
 context as a reviewed Core production value.
 
-## BIP-110 boundary
+## BIP-110 boundary — removed
 
-The public SDK `protocol::bip110::Bip110Limits` keeps its existing three-field
-layout and APIs. Its canonical defaults and validator internals are derived
-from the Core-compatible `CoreBip110Limits` DTO, whose exact defaults are
-256-byte pushdata, 83-byte OP_RETURN scriptPubKeys, 34-byte non-OP_RETURN
-scriptPubKeys, and 256-byte witness elements.
+BIP-110 is `Closed` and was never activated. The `protocol::bip110` validator,
+`CoreBip110Limits`, `CoreBip110TransactionShape`, the `bip110_compliant` feature
+and the signing enforcer were removed on 2026-12-20. No Core-compatible BIP-110
+DTO remains, and BIP-322 construct-to-sign no longer consults reduced-data
+limits, so P2A, taproot annex and future witness versions are handled on their
+own merits.
 
-`CoreBip110TransactionShape` validates every vector occurrence, including
-witness elements. Both Core-compatible DTOs are intentionally available
-regardless of the `bip110_compliant` feature so wire compatibility is always
-present; only executable SDK validation remains feature-gated. The SDK still
-owns raw script parsing, BIP-322 integration, Taproot control-block structural
-checks, and context-specific witness rules.
-This issue does not duplicate or change the BIP-322 preimage-vs-digest work
-tracked separately under SDK issue #179.
+See `docs/policy/BIP_SUPPORT_POLICY.md` in `conxian-business` for the rule that
+produced this decision: a proposal that is not `Deployed` and activated on
+mainnet may not gate signing.
 
 ## Migration path
 

@@ -14,7 +14,6 @@ default = []
 # development boundary and are never the default release surface.
 development-simulators = []
 mock-cloud-enclave = ["development-simulators"]
-bip110_compliant = []
 # PKCS#11 HSM/TPM integration via rust-cryptoki.
 # Gate value-bearing PKCS#11 operations. Without this feature,
 # Pkcs11Verifier methods return ProtocolUnsupported.
@@ -28,6 +27,16 @@ webauthn = ["dep:webauthn-rs"]
 # boundary types validate structurally but return ProtocolUnsupported
 # for all cryptographic execution paths.
 frost-crypto = ["frost-secp256k1-tr", "rand_core06"]
+# Canonical BN254 Groth16 conformance path (conxius-enclave-sdk#1083).
+# Gates the pairing check for the shared `nexus-state-transition-v1` vector.
+# Without this feature BN254 verification fails closed. Separate from `groth16`,
+# which is the BLS12-381 BitVM2 capability.
+groth16-bn254 = [
+    "dep:ark-bn254",
+    "dep:ark-ff",
+    "dep:ark-groth16",
+    "dep:ark-serialize",
+]
 # Groth16/BitVM2 SNARK proof verification backed by BLS12-381 pairings.
 # Gates value-bearing Groth16 verification. Without this feature,
 # BitVm2Groth16Verifier returns VerificationUnavailable (fail closed).
@@ -66,9 +75,12 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
 bs58 = "0.5.1"
 sha2 = "0.11.0"
-blake2 = "0.10.6"
 subtle = "2.6.1"
 ciborium = { version = "0.2.2", default-features = false, features = ["std"] }
+ark-bn254 = { version = "0.6.0", optional = true }
+ark-ff = { version = "0.6.0", optional = true }
+ark-groth16 = { version = "0.6.0", optional = true }
+ark-serialize = { version = "0.6.0", optional = true }
 bls12_381 = { version = "0.9", default-features = false, features = ["alloc", "groups", "pairings"], optional = true }
 thiserror = "2.0.18"
 tokio = { version = "1.52.3", features = ["rt", "macros", "time"] }

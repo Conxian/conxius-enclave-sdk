@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+- **Canonical BN254 Groth16 conformance path** (`src/protocol/groth16_bn254.rs`, `groth16-bn254`,
+  Issue #1083): the third implementation of the `nexus-state-transition-v1` contract, after
+  `conxian-nexus` and `conxian-gateway`. It reproduces the published statement hash,
+  verification-key id and proof digest from `tests/fixtures/groth16/nexus_state_transition_v1.json`,
+  verifies the published proof with a real BN254 pairing, and rejects all eight published mutations
+  with their declared rejection class. Domain strings are the shared `CONXIAN-GROTH16-*` contract
+  domains, so a proof digest composes across repositories (`conxian-nexus#972`); receipt ids remain
+  Nexus-scoped and nothing here signs a receipt. Verification keys come from a trusted registry,
+  never from a request. The BLS12-381 `groth16` path stays a separate labelled capability, and a
+  foreign-curve statement is refused with a typed `UnsupportedCurve` rather than a silent pass.
+  Without the feature, BN254 verification fails closed. The vector's circuit is a
+  public-input-equality fixture, so this evidences encoding agreement, not state-transition
+  soundness.
+
 ## [2.2.1] - 2026-12-17
 
 ### Fixed

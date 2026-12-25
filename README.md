@@ -4,7 +4,7 @@ Bitcoin-rooted universal-chain capability truth is recorded in the support inven
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/Security-Policy-red.svg)](SECURITY.md)
-[![Version](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.1-blue.svg)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/status-stable%20(conditional)-green.svg)](PRODUCTION_READINESS.md)
 
 **Hardware-backed security primitives for the broader Conxian ecosystem.**
@@ -15,7 +15,7 @@ The SDK provides a high-integrity root of trust for security-sensitive wallet, s
 
 **Stable (conditional).** The 2.x line is verified stable for the non-signing capability surface under the [2026-09-29 production-enablement audit](./docs/audits/PRODUCTION_ENABLEMENT_AUDIT_2026-09-29.md); value-bearing signing remains conditional pending the #240 release-signing contract and independent cryptographic review. Do **not** enable value-bearing production signing or settlement from this tree.
 
-The latest published GitHub release/tag is `v2.2.0` (2026-12-17). `Cargo.toml` declares the same version `2.2.0`. Review the [support inventory](./docs/architecture/support-inventory.json) for exact, non-interchangeable counts and the [capability matrix](./docs/architecture/CAPABILITY_MATRIX.md) for the evidence boundary of each surface.
+The latest published GitHub release/tag is `v2.2.1` (2026-12-17). `Cargo.toml` declares the same version `2.2.1`. Review the [support inventory](./docs/architecture/support-inventory.json) for exact, non-interchangeable counts and the [capability matrix](./docs/architecture/CAPABILITY_MATRIX.md) for the evidence boundary of each surface.
 
 The `2.2.0` release adds the standard FDC3 3.0 `fdc3.payment` context and versioned swap-intent hashing. `fdc3.payment` intents use canonical hash version 2; every other intent, including the legacy `conxian.settlement` extension, keeps version 1. Version 1 hashing refuses a payment context so a caller cannot downgrade past the payment fields. See [`CHANGELOG.md`](./CHANGELOG.md) for the breaking wasm rename.
 
@@ -62,6 +62,7 @@ This repository does **not** act as a complete wallet, DAO-facing governance sur
 | FROST DKG | Production RFC 9591 DKG & threshold signing | Un-quarantined RFC 9591 DKG share verification, single-use nonce lifecycle, and ZF FROST threshold signing |
 | Threshold Attestation | Threshold t-of-n signing + composed TEE attestation | `ThresholdEnclaveManager` composes M-of-N per-share TEE reports into a `DeviceIntegrityReport` and produces value-bearing FROST threshold signatures (feature-gated by `frost-crypto`) |
 | Fedimint | Real BLS12-381 DLEQ proof & e-cash blinding | Chaum-Pedersen DLEQ proof creation, verification, and blind signature requests (`fedimint-crypto`); threshold mint provider-gated |
+| BN254 conformance | Canonical Groth16 statement consumer | Reproduces the shared `nexus-state-transition-v1` statement hash, key id and proof digest, verifies the published proof by BN254 pairing, and rejects all eight published mutations (`groth16-bn254`); encoding agreement only, no soundness claim |
 | Ark / BitVM2 | Typed foundation & Groth16 pairing verifier | Groth16 SNARK proof verification with BLS12-381 pairings (`groth16`); Ark vTXO tree construction & recovery scan; legacy WASM challenge paths fail closed |
 | CCTP | Circle CCTP attestation validation | Verified canonical keccak256 message hashing and SEC1 secp256k1 ECDSA attestation signature validation |
 | Ethereum / Taproot / BIP-322 | Scoped canonical verification/derivation | BIP-340/BIP-341/BIP-86, Ethereum address/message/signature validation, and native P2WPKH/P2TR key-path Simple verification are implemented in scope; broader script formats, Ethereum transaction construction, provider evidence, and production gates remain open |

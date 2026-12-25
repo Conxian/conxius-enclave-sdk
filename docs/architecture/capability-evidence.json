@@ -665,62 +665,7 @@
         "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
       ],
       "exclusion": "Verification is limited to native P2WPKH and native P2TR key-path Simple signatures; no Bitcoin Script/Tapscript interpreter, Full or Proof-of-Funds verification, hardware/provider runtime evidence, independent review, release artifact, or production support is established.",
-      "notes": "Native P2WPKH and native P2TR key-path Simple signatures have cryptographic verification with typed network-aware outcomes and official BIP-322 basic/generated vectors. P2WSH and Taproot script-path/annex paths return explicit inconclusive outcomes, while Full and Proof-of-Funds payloads return dedicated typed unsupported errors. Construction helpers and BIP-110 checks do not expand this verification boundary."
-    },
-    {
-      "id": "bitcoin-bip110",
-      "name": "BIP-110 reduced-data compliance",
-      "family": "bitcoin",
-      "api": "yes",
-      "implementation": "partial",
-      "integration": "no",
-      "independentReview": "not-evidenced",
-      "productionSupport": "conditional",
-      "evidenceRefs": [
-        "src/protocol/bip110.rs:1-240",
-        "src/protocol/bip322.rs:1-222",
-        "docs/architecture/GAP_SCORECARD.md:1-80",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/179"
-      ],
-      "evidenceChain": [
-        {
-          "stage": "requirement",
-          "refs": [
-            "docs/architecture/GAP_SCORECARD.md:1-80",
-            "https://github.com/Conxian/conxius-enclave-sdk/issues/179"
-          ]
-        },
-        {
-          "stage": "code",
-          "refs": [
-            "src/protocol/bip110.rs:1-240",
-            "src/protocol/bip322.rs:1-222"
-          ]
-        },
-        {
-          "stage": "test",
-          "refs": [
-            "src/protocol/bip110.rs:1-240"
-          ]
-        },
-        {
-          "stage": "ci",
-          "refs": [
-            ".github/workflows/ci.yml:1-100"
-          ]
-        },
-        {
-          "stage": "artifact",
-          "refs": []
-        }
-      ],
-      "blockers": [
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/179",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/196",
-        "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
-      ],
-      "exclusion": "Local compliance and chunking tests do not prove complete canonical Bitcoin signing or release support.",
-      "notes": "The feature is recorded as an API/implementation aid, not as a production release decision."
+      "notes": "Native P2WPKH and native P2TR key-path Simple signatures have cryptographic verification with typed network-aware outcomes and official BIP-322 basic/generated vectors. P2WSH and Taproot script-path/annex paths return explicit inconclusive outcomes, while Full and Proof-of-Funds payloads return dedicated typed unsupported errors. Construction helpers do not expand this verification boundary."
     },
     {
       "id": "bitcoin-qsb",
@@ -770,7 +715,7 @@
       ],
       "blockers": [],
       "exclusion": "Verification-only. Grinding, script assembly, and miner-direct submission return ProtocolUnsupported. No QSB transaction has been constructed, signed, verified against a real mainnet spend, or submitted by this SDK, and no quantum-safety claim is made for any key the SDK manages. Only the shared hash-to-DER `lottery` stage is covered; PQB's `signature` and `timeline` stages are not (#892).",
-      "notes": "Implements the hash-to-signature gate, BIP-66 DER validity, and independent ECDSA recovery re-derivation so a claimed hit can be checked in Rust rather than only in the public Python harness. Records the measured incompatibility between a QSB bare scriptPubKey (8703 bytes in the reference construction) and the modelled BIP-110 scriptPubKey cap (34 bytes), and an advisory output-class classification. QSB is a last-resort single-transaction fallback, not a network upgrade; a protocol-level soft fork (BIP-360) remains the intended answer."
+      "notes": "Implements the hash-to-signature gate, BIP-66 DER validity, and independent ECDSA recovery re-derivation so a claimed hit can be checked in Rust rather than only in the public Python harness. Records the QSB bare scriptPubKey size (8703 bytes in the reference construction) against the 10,000-byte legacy script envelope, and an advisory output-class classification. QSB is a last-resort single-transaction fallback, not a network upgrade; a protocol-level soft fork (BIP-360) remains the intended answer."
     },
     {
       "id": "ethereum",
@@ -4022,6 +3967,61 @@
       ],
       "exclusion": "Phase A is provider-neutral trust-material validation and status binding only; it is not provider collateral, root, CRL/status, TCB, metadata, freshness, revocation-service, or production evidence.",
       "notes": "Reviewed fix commit 99f8415be19d59ed4a2e5a07ff66b70902ede106 covers provider-neutral bounded collateral snapshot validation, payload/signature/digest/revision/window/status binding, signer-anchor authorization in the test-only positive route, single-mechanism normalized-result binding, trusted-clock freshness substitution, and unavailable production verifier routes. It does not evidence provider collateral/root/CRL/TCB/metadata freshness, revocation service, deployed integration, independent review, or release artifacts."
+    },
+    {
+      "id": "groth16-bn254-conformance",
+      "name": "BN254 Groth16 conformance consumer",
+      "family": "bitcoin-l2",
+      "api": "yes",
+      "implementation": "yes",
+      "integration": "partial",
+      "independentReview": "not-evidenced",
+      "productionSupport": "unsupported",
+      "evidenceRefs": [
+        "src/protocol/groth16_bn254.rs:1-742",
+        "tests/nexus_groth16_conformance.rs:1-272",
+        "tests/fixtures/groth16/nexus_state_transition_v1.json:1-146",
+        "https://github.com/Conxian/conxius-enclave-sdk/issues/1083",
+        "https://github.com/Conxian/conxian-nexus/pull/970"
+      ],
+      "evidenceChain": [
+        {
+          "stage": "requirement",
+          "refs": [
+            "https://github.com/Conxian/conxius-enclave-sdk/issues/1083",
+            "https://github.com/Conxian/conxian-nexus/issues/972"
+          ]
+        },
+        {
+          "stage": "code",
+          "refs": [
+            "src/protocol/groth16_bn254.rs:1-742"
+          ]
+        },
+        {
+          "stage": "test",
+          "refs": [
+            "tests/nexus_groth16_conformance.rs:1-272",
+            "src/protocol/groth16_bn254.rs:16-742"
+          ]
+        },
+        {
+          "stage": "ci",
+          "refs": [
+            ".circleci/config.yml:1-200"
+          ]
+        },
+        {
+          "stage": "artifact",
+          "refs": []
+        }
+      ],
+      "blockers": [
+        "https://github.com/Conxian/conxius-enclave-sdk/issues/1083",
+        "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
+      ],
+      "exclusion": "Reproducing the published statement hash, verification-key id and proof digest, and verifying one proof with eight rejected mutations, is agreement on a wire encoding. The vector's own profile names a public-input-equality fixture, so this evidences neither state-transition soundness nor Bitcoin header-chain binding. Receipt ids stay Nexus-scoped; no receipt is signed here.",
+      "notes": "Third implementation of the nexus-state-transition-v1 contract after conxian-nexus and conxian-gateway. BN254 pairing verification is gated by the `groth16-bn254` feature and fails closed without it; the BLS12-381 `groth16` path stays a separate labelled capability and a foreign-curve statement is refused with a typed error. Verification keys are supplied through a trusted registry, never by the caller."
     }
   ]
 }

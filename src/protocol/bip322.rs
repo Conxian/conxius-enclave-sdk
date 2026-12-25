@@ -153,17 +153,12 @@ impl Bip322Bridge {
 
     /// Construct the BIP-322 virtual `to_spend` transaction.
     ///
-    /// With `bip110_compliant`, this validates output-creation limits but does
-    /// not reject a future witness version. Future or undefined witness
-    /// versions become unsupported only when a spend context is constructed.
     pub fn construct_to_spend_tx(
         script_pubkey: ScriptBuf,
         message: &str,
     ) -> ConclaveResult<Transaction> {
         let tx = Self::construct_to_spend_tx_unchecked(script_pubkey, message)?;
 
-        #[cfg(feature = "bip110_compliant")]
-        Self::validate_bip110_to_spend_output(&tx)?;
 
         Ok(tx)
     }
@@ -268,8 +263,6 @@ impl Bip322Bridge {
     ) -> ConclaveResult<Transaction> {
         let tx = Self::construct_to_sign_tx_unchecked(to_spend, witness)?;
 
-        #[cfg(feature = "bip110_compliant")]
-        Self::validate_bip110_to_sign_context(to_spend, &tx.input[0].witness)?;
 
         Ok(tx)
     }
@@ -313,102 +306,10 @@ impl Bip322Bridge {
         Ok(())
     }
 
-    #[cfg(feature = "bip110_compliant")]
-    fn validate_bip110_to_spend_output(to_spend: &Transaction) -> ConclaveResult<()> {
-        let validator = crate::protocol::bip110::Bip110Validator::new();
-        let input = &to_spend.input[0];
-        let output = &to_spend.output[0];
 
-        validator.validate_script_pushdata(input.script_sig.as_bytes())?;
-        validator.validate_script_pubkey(output.script_pubkey.as_bytes())?;
-        Ok(())
-    }
 
-    #[cfg(feature = "bip110_compliant")]
-    fn validate_bip110_to_sign_context(
-        to_spend: &Transaction,
-        witness: &Witness,
-    ) -> ConclaveResult<()> {
-        let validator = crate::protocol::bip110::Bip110Validator::new();
-        let output = &to_spend.output[0];
 
-        Self::validate_bip110_to_spend_output(to_spend)?;
-        validator.validate_script_pubkey([0x6a])?;
-
-        if output.script_pubkey.is_witness_program()
-            && !output.script_pubkey.is_p2wpkh()
-            && !output.script_pubkey.is_p2wsh()
-            && !output.script_pubkey.is_p2tr()
-            && !is_p2a(&output.script_pubkey)
-        {
-            return Err(ConclaveError::Unsupported(
-                "Future or undefined witness versions are unsupported in BIP-110 mode".to_string(),
-            ));
-        }
-
-        Self::validate_bip110_witness(&validator, &output.script_pubkey, witness)
-    }
-
-    #[cfg(feature = "bip110_compliant")]
-    fn validate_bip110_witness(
-        validator: &crate::protocol::bip110::Bip110Validator,
-        script_pubkey: &ScriptBuf,
-        witness: &Witness,
-    ) -> ConclaveResult<()> {
-        if is_p2a(script_pubkey) {
-            return Err(ConclaveError::Unsupported(
-                "P2A spend construction is unsupported in BIP-110 mode".to_string(),
-            ));
-        }
-
-        if !matches!(
-            Self::challenge_type(script_pubkey),
-            SimpleChallenge::P2wpkh | SimpleChallenge::P2wsh | SimpleChallenge::P2tr
-        ) {
-            return Err(ConclaveError::Unsupported(
-                "BIP-110 simple signing supports only native P2WPKH, P2WSH, and P2TR scriptPubKeys"
-                    .to_string(),
-            ));
-        }
-
-        if witness.is_empty() {
-            return Ok(());
-        }
-
-        if script_pubkey.is_p2wpkh() {
-            for item in witness.iter() {
-                validator.validate_script_argument_witness_item(item)?;
-            }
-        } else if script_pubkey.is_p2wsh() {
-            Self::validate_p2wsh_witness_structure(script_pubkey, witness)?;
-            for item in witness.iter().take(witness.len() - 1) {
-                validator.validate_script_argument_witness_item(item)?;
-            }
-            let witness_script = witness.last().ok_or(ConclaveError::InvalidPayload)?;
-            validator.validate_script_pushdata(witness_script)?;
-        } else if script_pubkey.is_p2tr() {
-            if witness.len() >= 2
-                && witness
-                    .last()
-                    .is_some_and(|item| item.first() == Some(&0x50))
-            {
-                return Err(ConclaveError::Unsupported(
-                    "Taproot annex spends are unsupported in BIP-110 mode".to_string(),
-                ));
-            }
-            let _ = Self::inspect_taproot_witness(witness, Some(validator))?;
-        }
-
-        Ok(())
-    }
-
-    fn inspect_taproot_witness(
-        witness: &Witness,
-        #[cfg(feature = "bip110_compliant")] validator: Option<
-            &crate::protocol::bip110::Bip110Validator,
-        >,
-        #[cfg(not(feature = "bip110_compliant"))] _validator: Option<()>,
-    ) -> ConclaveResult<TaprootWitnessKind> {
+    fn inspect_taproot_witness(witness: &Witness) -> ConclaveResult<TaprootWitnessKind> {
         if witness.is_empty() {
             return Err(ConclaveError::InvalidPayload);
         }
@@ -452,22 +353,7 @@ impl Bip322Bridge {
             .ok_or(ConclaveError::InvalidPayload)?;
         Self::validate_serialized_script(tapscript)?;
 
-        #[cfg(feature = "bip110_compliant")]
-        {
-            for index in 0..tapscript_index {
-                let item = witness.nth(index).ok_or(ConclaveError::InvalidPayload)?;
-                if let Some(validator) = validator {
-                    validator.validate_script_argument_witness_item(item)?;
-                }
-            }
-        }
 
-        #[cfg(feature = "bip110_compliant")]
-        if let Some(validator) = validator {
-            validator.validate_taproot_control_block(control_block)?;
-            Self::validate_defined_taproot_control_block(control_block)?;
-            validator.validate_script_pushdata(tapscript)?;
-        }
 
         if annex.is_some() {
             Ok(TaprootWitnessKind::Annex)
@@ -532,18 +418,6 @@ impl Bip322Bridge {
         })
     }
 
-    #[cfg(feature = "bip110_compliant")]
-    fn validate_defined_taproot_control_block(control_block: &[u8]) -> ConclaveResult<()> {
-        let control_block = taproot::ControlBlock::decode(control_block)
-            .map_err(|_| ConclaveError::InvalidPayload)?;
-        if control_block.leaf_version != taproot::LeafVersion::TapScript {
-            return Err(ConclaveError::Unsupported(
-                "Future or undefined Taproot leaf versions are unsupported in BIP-110 mode"
-                    .to_string(),
-            ));
-        }
-        Ok(())
-    }
 
     fn validate_serialized_script(script: &[u8]) -> ConclaveResult<()> {
         let script = ScriptBuf::from_bytes(script.to_vec());
@@ -795,7 +669,7 @@ impl Bip322Bridge {
                         })
                     }
                     SimpleChallenge::P2tr => {
-                        let witness_kind = Self::inspect_taproot_witness(&witness, None)?;
+                        let witness_kind = Self::inspect_taproot_witness(&witness)?;
                         match witness_kind {
                             TaprootWitnessKind::KeyPath => {
                                 Ok(if Self::verify_p2tr(&to_spend, &to_sign, &witness)? {
@@ -900,8 +774,6 @@ impl Bip322Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(feature = "bip110_compliant")]
-    use bitcoin::key::WPubkeyHash;
     use bitcoin::Network;
 
     // Official BIP-322 vectors:
@@ -984,14 +856,6 @@ mod tests {
         (address.to_string(), witness)
     }
 
-    #[cfg(feature = "bip110_compliant")]
-    fn taproot_control_block(first_byte: u8) -> Vec<u8> {
-        let mut control_block = vec![first_byte];
-        control_block.extend_from_slice(&bytes32(
-            "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
-        ));
-        control_block
-    }
 
     fn encode_witness(witness: &Witness) -> String {
         format!(
@@ -1753,136 +1617,4 @@ mod tests {
         }
     }
 
-    #[test]
-    #[cfg(feature = "bip110_compliant")]
-    fn test_bip322_bip110_validates_virtual_transaction_contexts() {
-        let oversized_script = ScriptBuf::from_bytes(vec![0u8; 35]);
-        assert!(Bip322Bridge::construct_to_spend_tx(oversized_script, "hello").is_err());
-
-        let future_witness = ScriptBuf::from_bytes({
-            let mut script = vec![0x52, 0x14];
-            script.extend_from_slice(&[0u8; 20]);
-            script
-        });
-        let future_to_spend = Bip322Bridge::construct_to_spend_tx(future_witness, "hello")
-            .expect("future witness-version output are creatable");
-        assert!(matches!(
-            Bip322Bridge::construct_to_sign_tx(&future_to_spend, "hello"),
-            Err(ConclaveError::Unsupported(_))
-        ));
-
-        let script_pubkey = ScriptBuf::new_p2wpkh(&WPubkeyHash::from_byte_array([0u8; 20]));
-        let to_spend = Bip322Bridge::construct_to_spend_tx(script_pubkey, "hello").unwrap();
-        let mut witness = Witness::default();
-        witness.push(vec![0u8; 257]);
-        assert!(Bip322Bridge::construct_to_sign_tx_with_witness_and_message(
-            &to_spend, "hello", witness,
-        )
-        .is_err());
-    }
-
-    #[test]
-    #[cfg(feature = "bip110_compliant")]
-    fn test_bip322_bip110_rejects_p2a_spend_construction() {
-        let p2a_script = ScriptBuf::from_bytes(vec![0x51, 0x02, 0x4e, 0x73]);
-        let to_spend = Bip322Bridge::construct_to_spend_tx(p2a_script, "message")
-            .expect("generic P2A output creation remains supported");
-
-        assert!(matches!(
-            Bip322Bridge::construct_to_sign_tx(&to_spend, "message"),
-            Err(ConclaveError::Unsupported(message)) if message.contains("P2A")
-        ));
-    }
-
-    #[test]
-    #[cfg(feature = "bip110_compliant")]
-    fn test_bip322_bip110_rejects_p2pkh_p2sh_and_custom_scripts() {
-        let mut p2pkh_script = vec![0x76, 0xa9, 0x14];
-        p2pkh_script.extend_from_slice(&[0u8; 20]);
-        p2pkh_script.extend_from_slice(&[0x88, 0xac]);
-
-        let mut p2sh_script = vec![0xa9, 0x14];
-        p2sh_script.extend_from_slice(&[0u8; 20]);
-        p2sh_script.push(0x87);
-
-        for (script_type, script_bytes) in [
-            ("P2PKH", p2pkh_script),
-            ("P2SH", p2sh_script),
-            ("custom", vec![0x51]),
-        ] {
-            let to_spend =
-                Bip322Bridge::construct_to_spend_tx(ScriptBuf::from_bytes(script_bytes), "message")
-                    .expect("unsupported script output creation remains structurally valid");
-            let mut witness = Witness::default();
-            witness.push([0u8; 64]);
-
-            assert!(
-                matches!(
-                    Bip322Bridge::construct_to_sign_tx_with_witness_and_message(
-                        &to_spend, "message", witness,
-                    ),
-                    Err(ConclaveError::Unsupported(_))
-                ),
-                "{script_type} must be rejected in BIP-110 mode"
-            );
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "bip110_compliant")]
-    fn test_bip322_bip110_rejects_taproot_annexes_during_spend_construction() {
-        let address = P2TR_ADDRESS
-            .parse::<Address<bitcoin::address::NetworkUnchecked>>()
-            .expect("test vector address")
-            .assume_checked();
-        let to_spend = Bip322Bridge::construct_to_spend_tx(address.script_pubkey(), "message")
-            .expect("to_spend construction");
-
-        let mut key_path = Witness::default();
-        key_path.push([0u8; 64]);
-        key_path.push([0x50, 0x01]);
-        assert!(matches!(
-            Bip322Bridge::construct_to_sign_tx_with_witness_and_message(
-                &to_spend, "message", key_path,
-            ),
-            Err(ConclaveError::Unsupported(_))
-        ));
-
-        let mut script_path = Witness::default();
-        script_path.push([0x01]);
-        script_path.push([0x51]);
-        script_path.push(taproot_control_block(0xc1));
-        script_path.push([0x50, 0x01]);
-        assert!(matches!(
-            Bip322Bridge::construct_to_sign_tx_with_witness_and_message(
-                &to_spend,
-                "message",
-                script_path,
-            ),
-            Err(ConclaveError::Unsupported(_))
-        ));
-    }
-
-    #[test]
-    #[cfg(feature = "bip110_compliant")]
-    fn test_bip322_bip110_rejects_future_tapleaf_version() {
-        let address = P2TR_ADDRESS
-            .parse::<Address<bitcoin::address::NetworkUnchecked>>()
-            .expect("test vector address")
-            .assume_checked();
-        let to_spend = Bip322Bridge::construct_to_spend_tx(address.script_pubkey(), "message")
-            .expect("to_spend construction");
-
-        let mut script_path = Witness::default();
-        script_path.push([0x51]);
-        script_path.push(taproot_control_block(0xd1));
-        assert!(matches!(
-            Bip322Bridge::construct_to_sign_tx_with_witness_and_message(
-                &to_spend,
-                "message",
-                script_path,
-            ),
-            Err(ConclaveError::Unsupported(_))
-        ));
-    }
 }
