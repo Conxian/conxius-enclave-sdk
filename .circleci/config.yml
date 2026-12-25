@@ -4,14 +4,50 @@
 # once and reaches every repository. Source: platform/ci/orb/conxian-ci.yml in
 # conxius-platform.
 #
-# This repository declares only what genuinely differs here: the Rust toolchain.
+# This repository declares only what genuinely differs here: the Rust toolchain, and
+# the feature-gated conformance lane below.
 version: 2.1
 
 orbs:
   conxian: conxian/ci@0.1.1
+
+jobs:
+  # `conxian/rust-test` runs `cargo test` at default features, which builds the unit
+  # tests only. The BN254 conformance vector is the acceptance gate for #1083 and lives
+  # in a feature-gated integration test, so without this lane a regression in the
+  # shared statement encoding would pass CI.
+  groth16-conformance:
+    docker:
+      - image: cimg/rust:1.100.0
+    resource_class: medium
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - v1-groth16-conformance-{{ arch }}-{{ checksum "Cargo.lock" }}
+            - v1-groth16-conformance-{{ arch }}-
+      # The crate pulls aws-lc-sys (rustls) and secp256k1-sys, which need a C toolchain.
+      - run:
+          name: system deps
+          command: |
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq cmake clang pkg-config libssl-dev
+      - run:
+          name: conformance fails closed without the feature
+          command: cargo test --locked --test nexus_groth16_conformance
+      - run:
+          name: conformance with BN254 enabled
+          command: cargo test --locked --features groth16-bn254 --test nexus_groth16_conformance
+      - save_cache:
+          key: v1-groth16-conformance-{{ arch }}-{{ checksum "Cargo.lock" }}
+          paths:
+            - ~/.cargo/registry
+            - ~/.cargo/git
+            - target
 
 workflows:
   ci:
     jobs:
       - conxian/rust-test:
           name: test
+      - groth16-conformance

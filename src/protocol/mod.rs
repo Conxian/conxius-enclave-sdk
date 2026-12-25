@@ -30,6 +30,7 @@ pub mod fiat;
 pub mod frost;
 #[cfg(feature = "frost-crypto")]
 pub mod frost_crypto;
+pub mod groth16_bn254;
 pub mod identity;
 pub mod intent;
 pub mod job_card;
