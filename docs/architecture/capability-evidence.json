@@ -3967,6 +3967,61 @@
       ],
       "exclusion": "Phase A is provider-neutral trust-material validation and status binding only; it is not provider collateral, root, CRL/status, TCB, metadata, freshness, revocation-service, or production evidence.",
       "notes": "Reviewed fix commit 99f8415be19d59ed4a2e5a07ff66b70902ede106 covers provider-neutral bounded collateral snapshot validation, payload/signature/digest/revision/window/status binding, signer-anchor authorization in the test-only positive route, single-mechanism normalized-result binding, trusted-clock freshness substitution, and unavailable production verifier routes. It does not evidence provider collateral/root/CRL/TCB/metadata freshness, revocation service, deployed integration, independent review, or release artifacts."
+    },
+    {
+      "id": "groth16-bn254-conformance",
+      "name": "BN254 Groth16 conformance consumer",
+      "family": "bitcoin-l2",
+      "api": "yes",
+      "implementation": "yes",
+      "integration": "partial",
+      "independentReview": "not-evidenced",
+      "productionSupport": "unsupported",
+      "evidenceRefs": [
+        "src/protocol/groth16_bn254.rs:1-742",
+        "tests/nexus_groth16_conformance.rs:1-272",
+        "tests/fixtures/groth16/nexus_state_transition_v1.json:1-146",
+        "https://github.com/Conxian/conxius-enclave-sdk/issues/1083",
+        "https://github.com/Conxian/conxian-nexus/pull/970"
+      ],
+      "evidenceChain": [
+        {
+          "stage": "requirement",
+          "refs": [
+            "https://github.com/Conxian/conxius-enclave-sdk/issues/1083",
+            "https://github.com/Conxian/conxian-nexus/issues/972"
+          ]
+        },
+        {
+          "stage": "code",
+          "refs": [
+            "src/protocol/groth16_bn254.rs:1-742"
+          ]
+        },
+        {
+          "stage": "test",
+          "refs": [
+            "tests/nexus_groth16_conformance.rs:1-272",
+            "src/protocol/groth16_bn254.rs:16-742"
+          ]
+        },
+        {
+          "stage": "ci",
+          "refs": [
+            ".circleci/config.yml:1-200"
+          ]
+        },
+        {
+          "stage": "artifact",
+          "refs": []
+        }
+      ],
+      "blockers": [
+        "https://github.com/Conxian/conxius-enclave-sdk/issues/1083",
+        "https://github.com/Conxian/conxius-enclave-sdk/issues/202"
+      ],
+      "exclusion": "Reproducing the published statement hash, verification-key id and proof digest, and verifying one proof with eight rejected mutations, is agreement on a wire encoding. The vector's own profile names a public-input-equality fixture, so this evidences neither state-transition soundness nor Bitcoin header-chain binding. Receipt ids stay Nexus-scoped; no receipt is signed here.",
+      "notes": "Third implementation of the nexus-state-transition-v1 contract after conxian-nexus and conxian-gateway. BN254 pairing verification is gated by the `groth16-bn254` feature and fails closed without it; the BLS12-381 `groth16` path stays a separate labelled capability and a foreign-curve statement is refused with a typed error. Verification keys are supplied through a trusted registry, never by the caller."
     }
   ]
 }
