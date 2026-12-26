@@ -73,7 +73,7 @@ jobs:
           targets: wasm32-unknown-unknown
           toolchain: 1.100.0
       - name: Install wasm-pack
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
         with:
           tool: wasm-pack@0.15.0
       - name: Build WASM
@@ -137,11 +137,11 @@ jobs:
         with:
           toolchain: 1.100.0
       - name: Install cargo-audit
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
         with:
           tool: cargo-audit@0.22.2
       - name: Install cargo-deny
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
         with:
           tool: cargo-deny@0.20.2
       - name: Run cargo audit
