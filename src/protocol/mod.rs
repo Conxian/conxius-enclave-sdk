@@ -10,7 +10,6 @@ pub mod ark;
 pub mod asset;
 pub mod asset_tests;
 pub mod babylon;
-pub mod bip110;
 pub mod bip322;
 pub mod bitcoin;
 pub mod bitcoin_tests;
@@ -31,6 +30,7 @@ pub mod fiat;
 pub mod frost;
 #[cfg(feature = "frost-crypto")]
 pub mod frost_crypto;
+pub mod groth16_bn254;
 pub mod identity;
 pub mod intent;
 pub mod job_card;

@@ -143,7 +143,7 @@ jobs:
           echo "path=${CHECKSUM_PATH}" >> "$GITHUB_OUTPUT"
 
       - name: Install cargo-sbom
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
         with:
           tool: cargo-sbom@0.10.0
 
@@ -544,7 +544,7 @@ jobs:
           path: release-evidence
 
       - name: Create GitHub Release with evidence bundle
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}

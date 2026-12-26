@@ -114,10 +114,11 @@ impl SettlementManager {
                 Ok(Event::Eof) => break,
                 Ok(Event::Start(e)) => {
                     let qname = e.name();
-                    let name = if let Some(pos) = qname.as_ref().iter().position(|&b| b == b':') {
-                        &qname.as_ref()[pos + 1..]
+                    let qname_bytes = qname.as_ref().as_bytes();
+                    let name = if let Some(pos) = qname_bytes.iter().position(|&b| b == b':') {
+                        &qname_bytes[pos + 1..]
                     } else {
-                        qname.as_ref()
+                        qname_bytes
                     };
 
                     if document_closed {
@@ -126,8 +127,8 @@ impl SettlementManager {
 
                     let mut current_ns = namespace_stack.last().cloned().flatten();
                     for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"xmlns" {
-                            current_ns = Some(attr.value.to_vec());
+                        if attr.key.as_ref() == "xmlns" {
+                            current_ns = Some(attr.value.as_bytes().to_vec());
                         }
                     }
                     namespace_stack.push(current_ns.clone());
@@ -165,10 +166,11 @@ impl SettlementManager {
                 }
                 Ok(Event::End(e)) => {
                     let qname = e.name();
-                    let name = if let Some(pos) = qname.as_ref().iter().position(|&b| b == b':') {
-                        &qname.as_ref()[pos + 1..]
+                    let qname_bytes = qname.as_ref().as_bytes();
+                    let name = if let Some(pos) = qname_bytes.iter().position(|&b| b == b':') {
+                        &qname_bytes[pos + 1..]
                     } else {
-                        qname.as_ref()
+                        qname_bytes
                     };
 
                     if depth == 0 {
@@ -191,7 +193,8 @@ impl SettlementManager {
                 }
                 Ok(event) => match event {
                     Event::Text(t) => {
-                        let bytes: &[u8] = t.as_ref();
+                        let text: &str = t.as_ref();
+                        let bytes: &[u8] = text.as_bytes();
                         if !saw_document_root
                             && !bytes.is_empty()
                             && !bytes.iter().all(|b: &u8| b.is_ascii_whitespace())

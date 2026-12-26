@@ -5,7 +5,18 @@
 ## Core Principles
 1. **Zero Secret Egress**: Private keys never leave the hardware enclave (StrongBox/TEE). Key generation and signing are strictly internal to the hardware security module.
 2. **Sovereign Handshake**: A native, non-custodial coordination protocol where transaction intents are verified and signed within the hardware enclave before broadcast.
-3. **Hardware Attestation**: Mandatory cryptographic proof of device integrity. High-value operations on Bitcoin rails require a verified hardware report.
+3. **Hardware Attestation**: Mandatory cryptographic proof of device integrity **for the
+   hardware-anchored profile and for our own high-value flows**. High-value operations on Bitcoin
+   rails require a verified hardware report.
+
+   *Scope note (2026-12-25).* Hardware anchoring is a **class** of attestation, not a precondition
+   for every counterparty. The platform rule is that a third party must be able to pass
+   conformance **without our components**; if a hardware report were required of everyone, every
+   server-side integrator would be excluded and the conformance claim would collapse into a
+   product requirement. So: `CONXIAN-ATTESTATION/v1` carries a `profile` field, `hardware` is the
+   strongest profile and the one we use ourselves, and a `software` profile may pass where the
+   flow does not require device integrity. Never describe a `software` profile result as
+   hardware-backed.
 4. **The Sovereign Bridge**: Our transition path from "Legacy Rails" (Visa/Mastercard) to "Sovereign Rails" (Bitcoin/L2). We bridge traditional liquidity into hardware-secure zones with zero metadata leak.
 
 ## Strategic Alignment

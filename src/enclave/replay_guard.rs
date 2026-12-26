@@ -253,6 +253,8 @@ impl ReplayBinding {
         self.audience.as_deref()
     }
 
+    /// Returns the domain-prefixed canonical byte representation used to derive
+    /// the binding's digest and storage key.
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, ReplayBindingError> {
         let mut output = Vec::new();
         append_len_prefixed(&mut output, self.domain.as_bytes())?;
@@ -283,10 +285,15 @@ impl ReplayBinding {
         Ok(output)
     }
 
+    /// SHA-256 digest of [`Self::canonical_bytes`].
+    ///
+    /// This is the value stored by replay backends to identify a consumed
+    /// binding without retaining the raw nonce, key identity, or evidence.
     pub fn digest(&self) -> Result<[u8; 32], ReplayBindingError> {
         Ok(Sha256::digest(self.canonical_bytes()?).into())
     }
 
+    /// Storage key used by in-memory backends: `"<domain>:<hex-digest>"`.
     pub fn as_key(&self) -> Result<String, ReplayBindingError> {
         Ok(format!("{}:{}", self.domain, hex::encode(self.digest()?)))
     }
@@ -399,66 +406,88 @@ impl<'a> Default for ReplayBindingBuilder<'a> {
 }
 
 impl<'a> ReplayBindingBuilder<'a> {
+    /// Overrides the domain separator (default: [`REPLAY_BINDING_DOMAIN`]).
+    ///
+    /// Only override when constructing bindings for a sub-protocol that uses a
+    /// distinct domain. Leave unset for all standard replay protections.
     pub fn domain(mut self, domain: impl Into<String>) -> Self {
         self.domain = domain.into();
         self
     }
 
+    /// Sets the hardware provider identifier (e.g. `"aws.nitro"`, `"android.keymint"`).
     pub fn provider(mut self, provider: impl Into<String>) -> Self {
         self.provider = Some(provider.into());
         self
     }
 
+    /// Sets the proof subject — the logical entity whose integrity is being
+    /// asserted (e.g. a user identifier or device fingerprint).
     pub fn proof_subject(mut self, proof_subject: impl Into<String>) -> Self {
         self.proof_subject = Some(proof_subject.into());
         self
     }
 
+    /// Sets the proof mechanism — the attestation scheme used (e.g. `"quote-v1"`).
     pub fn proof_mechanism(mut self, proof_mechanism: impl Into<String>) -> Self {
         self.proof_mechanism = Some(proof_mechanism.into());
         self
     }
 
+    /// Sets the raw challenge nonce. Hashed before storage; not retained by
+    /// the binding after [`Self::build`].
     pub fn nonce(mut self, nonce: &'a [u8]) -> Self {
         self.nonce = Some(nonce);
         self
     }
 
+    /// Sets the SHA-256 digest of the operation being authorized.
     pub fn operation_digest(mut self, operation_digest: [u8; 32]) -> Self {
         self.operation_digest = Some(operation_digest);
         self
     }
 
+    /// Sets the purpose token (e.g. `"TRANSACTION"`, `"SETTLEMENT"`).
     pub fn purpose(mut self, purpose: impl Into<String>) -> Self {
         self.purpose = Some(purpose.into());
         self
     }
 
+    /// Sets the canonical digest of the [`AttestationPolicy`] that accepted the evidence.
     pub fn policy_digest(mut self, policy_digest: [u8; 32]) -> Self {
         self.policy_digest = Some(policy_digest);
         self
     }
 
+    /// Sets the raw key identity bytes. Hashed before storage; not retained
+    /// by the binding after [`Self::build`].
     pub fn key_identity(mut self, key_identity: &'a [u8]) -> Self {
         self.key_identity = Some(key_identity);
         self
     }
 
+    /// Sets the SHA-256 digest of the provider evidence payload.
     pub fn evidence_digest(mut self, evidence_digest: [u8; 32]) -> Self {
         self.evidence_digest = Some(evidence_digest);
         self
     }
 
+    /// Sets the optional proof identifier (e.g. a FIDO assertion `rpId`).
     pub fn proof_id(mut self, proof_id: impl Into<String>) -> Self {
         self.proof_id = Some(proof_id.into());
         self
     }
 
+    /// Sets the optional audience identifier (e.g. `"conxian/settlement/v1"`).
     pub fn audience(mut self, audience: impl Into<String>) -> Self {
         self.audience = Some(audience.into());
         self
     }
 
+    /// Validates all fields and constructs the [`ReplayBinding`].
+    ///
+    /// Returns an error if any required field is missing or any identifier
+    /// exceeds its byte limit.
     pub fn build(self) -> Result<ReplayBinding, ReplayBindingError> {
         ReplayBinding::from_builder(self)
     }
@@ -474,6 +503,11 @@ pub struct ReplayReservation {
 }
 
 impl ReplayReservation {
+    /// Derives the reservation from a fully-constructed binding and an absolute
+    /// Unix-epoch retention horizon.
+    ///
+    /// `retain_until` must be strictly greater than the current wall-clock time
+    /// when passed to [`ReplayStore::consume_once`]; the store enforces this.
     pub fn new(binding: &ReplayBinding, retain_until: u64) -> Result<Self, ReplayBindingError> {
         Ok(Self {
             domain: binding.domain.clone(),
@@ -482,6 +516,11 @@ impl ReplayReservation {
         })
     }
 
+    /// Constructs a reservation directly from a pre-computed binding digest.
+    ///
+    /// For use by store implementations that have already materialised the
+    /// digest through a durable path. The domain defaults to
+    /// [`REPLAY_BINDING_DOMAIN`].
     pub fn from_digest(binding_digest: [u8; 32], retain_until: u64) -> Self {
         Self {
             domain: REPLAY_BINDING_DOMAIN.to_string(),
@@ -490,10 +529,12 @@ impl ReplayReservation {
         }
     }
 
+    /// The SHA-256 digest of the canonical replay binding bytes.
     pub fn binding_digest(&self) -> &[u8; 32] {
         &self.binding_digest
     }
 
+    /// Absolute Unix-epoch timestamp beyond which the reservation may be pruned.
     pub fn retain_until(&self) -> u64 {
         self.retain_until
     }
@@ -508,6 +549,12 @@ impl ReplayReservation {
 }
 
 /// Whether a replay store can support production durability requirements.
+///
+/// - `ProcessLocal` — in-memory only; suitable for local containment tests and
+///   single-process replay detection, but not safe for multi-replica deployments.
+/// - `DurableProvider` — backend guarantees atomic, durable persistence across
+///   process restarts and replicas (e.g. a Postgres-backed store).
+/// - `Unavailable` — no backend is configured; every reservation fails closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayStoreDurability {
     ProcessLocal,
@@ -515,12 +562,16 @@ pub enum ReplayStoreDurability {
     Unavailable,
 }
 
+/// Outcome of a single [`ReplayStore::consume_once`] call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayConsumeOutcome {
+    /// The reservation was accepted and recorded; this is the first use.
     Accepted,
+    /// The reservation was already present; the caller must treat this as a replay.
     Duplicate,
 }
 
+/// Outcome of a successful [`ReplayStore::consume_once_batch`] call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReplayBatchOutcome {
     accepted_count: usize,
@@ -545,17 +596,29 @@ impl ReplayBatchOutcome {
     }
 }
 
+/// Per-item failure code embedded in [`ReplayStoreError::AtomicBatchFailure`].
+///
+/// These are returned when the entire batch is rejected atomically; no
+/// reservation in the batch was recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayBatchFailure {
+    /// At least one reservation was already present in the store.
     Duplicate,
+    /// At least one reservation carried an invalid or zero-digest binding key.
     InvalidKey,
+    /// At least one retention horizon was at or before the current time.
     InvalidRetention,
+    /// Inserting the batch would exceed the store's configured capacity.
     CapacitySaturated,
+    /// The backend is not configured or is temporarily unreachable.
     BackendUnavailable,
+    /// The transaction result could not be confirmed; treat as a failure.
     TransactionIndeterminate,
+    /// The supplied timestamp is earlier than a previously observed timestamp.
     ClockRollback,
 }
 
+/// Error returned by [`ReplayStore`] operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ReplayStoreError {
     #[error("replay key is invalid")]
@@ -580,14 +643,28 @@ pub enum ReplayStoreError {
 /// reservations atomic and must fail closed when the transaction result is
 /// uncertain.
 pub trait ReplayStore: Send + Sync {
+    /// Reports the durability class of this implementation.
+    ///
+    /// Callers can use this to gate value-bearing operations on a minimum
+    /// durability level (e.g. requiring `DurableProvider` for settlement).
     fn durability(&self) -> ReplayStoreDurability;
 
+    /// Attempts to record `reservation` as consumed at `now_secs`.
+    ///
+    /// Returns `Ok(Accepted)` if this is the first use of the binding, or
+    /// `Ok(Duplicate)` if the binding was already recorded. Any other outcome
+    /// is an error and the caller must abort the operation.
     fn consume_once(
         &self,
         reservation: &ReplayReservation,
         now_secs: u64,
     ) -> Result<ReplayConsumeOutcome, ReplayStoreError>;
 
+    /// Atomically records every reservation in `reservations`.
+    ///
+    /// Either all reservations are committed or none are. Returns
+    /// `Err(AtomicBatchFailure(_))` if any reservation is a duplicate,
+    /// invalid, or would exceed capacity; in that case no reservation is recorded.
     fn consume_once_batch(
         &self,
         reservations: &[ReplayReservation],
@@ -658,6 +735,12 @@ pub struct ReplayGuard {
 }
 
 impl ReplayGuard {
+    /// Creates a new guard with a fixed TTL and an entry capacity limit.
+    ///
+    /// `ttl_secs` is added to `now_secs` on each insertion to derive the
+    /// retention horizon. `max_entries` is the maximum number of live entries
+    /// the guard will hold simultaneously; zero means every insertion is
+    /// rejected (fail-closed zero-capacity semantics).
     pub fn new(ttl_secs: u64, max_entries: usize) -> Self {
         Self {
             state: Mutex::new(ReplayState::default()),
