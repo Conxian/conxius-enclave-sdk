@@ -8,6 +8,14 @@
 # the feature-gated conformance lane below.
 version: 2.1
 
+parameters:
+  publish:
+    type: boolean
+    default: false
+  publish_version:
+    type: string
+    default: ""
+
 orbs:
   conxian: conxian/ci@0.2.0
 
@@ -45,7 +53,38 @@ jobs:
             - ~/.cargo/git
             - target
 
+  publish-crates:
+    # Fail-safe crate release: verify tag==version, dry-run, then publish with
+    # CARGO_REGISTRY_TOKEN. A bad build fails at the dry-run and never publishes.
+    docker:
+      - image: cimg/rust:1.100.0
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: system deps
+          command: |
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq cmake clang pkg-config libssl-dev
+      - run:
+          name: checkout release tag and verify version
+          command: |
+            git fetch --tags --force
+            git checkout "v<< pipeline.parameters.publish_version >>"
+            grep -q "version = \"<< pipeline.parameters.publish_version >>\"" Cargo.toml \
+              || { echo "tag/version mismatch"; exit 1; }
+      - run:
+          name: cargo publish dry-run
+          command: cargo publish --dry-run --locked
+      - run:
+          name: cargo publish
+          command: cargo publish --locked --token "$CARGO_REGISTRY_TOKEN"
+
 workflows:
+  publish:
+    when: << pipeline.parameters.publish >>
+    jobs:
+      - publish-crates
   ci:
     jobs:
       - conxian/promotion-policy:
